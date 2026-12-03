@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -80,6 +81,7 @@ fun GlobalSearchScreen(
     onNavigateBack: () -> Unit,
     onOpenBiblePassage: (bookId: Int, chapter: Int, highlightVerse: Int?) -> Unit,
     onOpenSongDetail: (songId: Int) -> Unit,
+    onAppendToPinnedNote: ((reference: String, verseText: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel()
 ) {
@@ -338,7 +340,16 @@ fun GlobalSearchScreen(
                             BibleSearchResultRow(
                                 match = match,
                                 query = uiState.query,
-                                onClick = { onOpenBiblePassage(match.bookId, match.chapter, match.verse) }
+                                onClick = { onOpenBiblePassage(match.bookId, match.chapter, match.verse) },
+                                onAppendToPinnedNote = if (onAppendToPinnedNote != null) {
+                                    {
+                                        val verseDisplay = match.verseLabel.ifEmpty { match.verse.toString() }
+                                        val ref = "${match.bookName} ${match.chapter}:$verseDisplay (${uiState.activeVersionId})"
+                                        onAppendToPinnedNote(ref, match.text)
+                                    }
+                                } else {
+                                    null
+                                }
                             )
                             if (index < uiState.result.bibleMatches.lastIndex) {
                                 HorizontalDivider(
@@ -554,33 +565,56 @@ private fun DirectShortcutCard(
 private fun BibleSearchResultRow(
     match: VerseSearchMatch,
     query: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onAppendToPinnedNote: (() -> Unit)? = null
 ) {
     val highlightColor = MaterialTheme.colorScheme.primary
     val verseDisplay = match.verseLabel.ifEmpty { match.verse.toString() }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(
-                horizontal = AppSpacing.mobileHorizontalMargin,
-                vertical = AppSpacing.mediumSmall
+                start = AppSpacing.mobileHorizontalMargin,
+                end = if (onAppendToPinnedNote != null) AppSpacing.small else AppSpacing.mobileHorizontalMargin,
+                top = AppSpacing.mediumSmall,
+                bottom = AppSpacing.mediumSmall
             ),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)
     ) {
-        Text(
-            text = "${match.bookName} ${match.chapter}:$verseDisplay",
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = highlightTerms(match.text, query, highlightColor),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 4,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
+        ) {
+            Text(
+                text = "${match.bookName} ${match.chapter}:$verseDisplay",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = highlightTerms(match.text, query, highlightColor),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (onAppendToPinnedNote != null) {
+            IconButton(
+                onClick = onAppendToPinnedNote,
+                modifier = Modifier.size(AppSpacing.minTouchTarget)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.NoteAdd,
+                    contentDescription = "Insertar versículo en apunte anclado",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
     }
 }
 

@@ -48,6 +48,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Check
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -128,6 +130,7 @@ fun BibleReaderScreen(
     highlightVerse: Int? = null,
     onShowSnackbar: (String) -> Unit,
     onOpenSearch: (() -> Unit)? = null,
+    onAppendToPinnedNote: ((reference: String, verseText: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     viewModel: BibleReaderViewModel = hiltViewModel()
@@ -342,6 +345,34 @@ fun BibleReaderScreen(
                 },
                 onBookmark = { viewModel.onIntent(BibleReaderIntent.BookmarkSelectedVerses()) },
                 onNote = { viewModel.onIntent(BibleReaderIntent.OpenVerseNoteSheet) },
+                onAppendToPinnedNote = if (onAppendToPinnedNote != null) {
+                    {
+                        val book = uiState.currentBook
+                        val selected = uiState.verses
+                            .filter { it.id in uiState.selectedVerseIds }
+                            .sortedBy { it.verse }
+                        if (book != null && selected.isNotEmpty()) {
+                            val rangeLabel = if (selected.size == 1) {
+                                selected.first().verseLabel.ifEmpty { selected.first().verse.toString() }
+                            } else {
+                                "${selected.first().verse}-${selected.last().verse}"
+                            }
+                            val reference = "${book.name} ${uiState.currentChapter}:$rangeLabel (${uiState.currentVersionId})"
+                            val excerptText = if (selected.size == 1) {
+                                selected.first().text
+                            } else {
+                                selected.joinToString(" ") { v ->
+                                    val prefix = v.verseLabel.ifEmpty { v.verse.toString() }
+                                    "$prefix. ${v.text}"
+                                }
+                            }
+                            onAppendToPinnedNote(reference, excerptText)
+                            viewModel.onIntent(BibleReaderIntent.ClearSelection)
+                        }
+                    }
+                } else {
+                    null
+                },
                 onClear = { viewModel.onIntent(BibleReaderIntent.ClearSelection) }
             )
         }
@@ -750,6 +781,7 @@ private fun VerseSelectionActionBar(
     onShare: () -> Unit,
     onBookmark: () -> Unit,
     onNote: () -> Unit,
+    onAppendToPinnedNote: (() -> Unit)?,
     onClear: () -> Unit
 ) {
     Surface(
@@ -791,6 +823,22 @@ private fun VerseSelectionActionBar(
                     contentDescription = "Compartir versículos",
                     modifier = Modifier.size(20.dp)
                 )
+            }
+            if (onAppendToPinnedNote != null) {
+                FilledTonalButton(
+                    onClick = onAppendToPinnedNote,
+                    shape = AppShapes.button,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ),
+                    contentPadding = PaddingValues(horizontal = AppSpacing.mediumSmall),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.NoteAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Al apunte", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
             }
             FilledTonalButton(
                 onClick = onNote,

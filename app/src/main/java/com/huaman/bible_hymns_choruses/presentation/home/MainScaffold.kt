@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,8 +62,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.huaman.bible_hymns_choruses.core.datastore.ActiveAppTab
@@ -73,8 +77,13 @@ import com.huaman.bible_hymns_choruses.presentation.bookmarks.BookmarkDetailScre
 import com.huaman.bible_hymns_choruses.presentation.bookmarks.BookmarksScreen
 import com.huaman.bible_hymns_choruses.presentation.bookmarks.BookmarksViewModel
 import com.huaman.bible_hymns_choruses.presentation.notes.NoteEditorScreen
+import com.huaman.bible_hymns_choruses.presentation.notes.NotesEffect
+import com.huaman.bible_hymns_choruses.presentation.notes.NotesIntent
 import com.huaman.bible_hymns_choruses.presentation.notes.NotesScreen
 import com.huaman.bible_hymns_choruses.presentation.notes.NotesViewModel
+import com.huaman.bible_hymns_choruses.presentation.notes.PinnedNoteFloatingPill
+import com.huaman.bible_hymns_choruses.presentation.notes.QuickNoteModalSheet
+import com.huaman.bible_hymns_choruses.presentation.notes.QuickVersePickerSheet
 import com.huaman.bible_hymns_choruses.presentation.onboarding.FirstLaunchOnboardingSheet
 import com.huaman.bible_hymns_choruses.presentation.reader.BibleReaderIntent
 import com.huaman.bible_hymns_choruses.presentation.reader.BibleReaderScreen
@@ -191,6 +200,16 @@ fun MainScaffold(
     val songsViewModel: SongsViewModel = hiltViewModel()
     val bookmarksViewModel: BookmarksViewModel = hiltViewModel()
     val notesViewModel: NotesViewModel = hiltViewModel()
+
+    val notesUiState by notesViewModel.uiState.collectAsStateWithLifecycle()
+    val bibleUiState by bibleViewModel.uiState.collectAsStateWithLifecycle()
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = currentBackStackEntry?.destination
+    val isOnMainTabs = currentDestination == null || currentDestination.hasRoute<AppRoute.BibleReaderRoute>()
+    val isOnNotesOrEditorRoute = currentDestination != null && (
+        currentDestination.hasRoute<AppRoute.NotesRoute>() ||
+            currentDestination.hasRoute<AppRoute.NoteEditorRoute>()
+        )
 
     val homeListState = rememberLazyListState()
     val bibleListState = rememberLazyListState()
@@ -399,6 +418,16 @@ fun MainScaffold(
                                     BibleReaderScreen(
                                         onShowSnackbar = showSnackbar,
                                         onOpenSearch = openGlobalSearch,
+                                        onAppendToPinnedNote = if (notesUiState.isDraftPinned) {
+                                            { reference, verseText ->
+                                                notesViewModel.onIntent(
+                                                    NotesIntent.AppendBibleExcerpt(reference, verseText)
+                                                )
+                                                showSnackbar("Cita agregada a tu apunte anclado")
+                                            }
+                                        } else {
+                                            null
+                                        },
                                         listState = bibleListState,
                                         viewModel = bibleViewModel
                                     )
@@ -510,6 +539,11 @@ fun MainScaffold(
                         noteId = route.noteId,
                         onNavigateBack = { navController.popBackStack() },
                         onShowSnackbar = showSnackbar,
+                        onPinDraft = {
+                            activeTab = ActiveAppTab.BIBLE
+                            navController.popBackStack<AppRoute.BibleReaderRoute>(inclusive = false)
+                            showSnackbar("Apunte anclado · Toca la píldora para seguir escribiendo")
+                        },
                         viewModel = notesViewModel
                     )
                 }
@@ -543,11 +577,98 @@ fun MainScaffold(
                             navController.navigate(AppRoute.SongDetailRoute(songId)) {
                                 launchSingleTop = true
                             }
+                        },
+                        onAppendToPinnedNote = if (notesUiState.isDraftPinned) {
+                            { reference, verseText ->
+                                notesViewModel.onIntent(
+                                    NotesIntent.AppendBibleExcerpt(reference, verseText)
+                                )
+                                showSnackbar("Versículo insertado en tu apunte anclado")
+                            }
+                        } else {
+                            null
                         }
                     )
                 }
             }
+
+            // Optional floating Quick-Note pill (hidden on Notes/Editor routes and while selecting verses)
+            val isBibleSelectionActive =
+                isOnMainTabs && activeTab == ActiveAppTab.BIBLE && bibleUiState.selectedVerseIds.isNotEmpty()
+            val showFloatingPinnedPill = notesUiState.isDraftPinned &&
+                !isOnNotesOrEditorRoute &&
+                !isBibleSelectionActive &&
+                !notesUiState.isQuickNoteSheetVisible &&
+                !notesUiState.isVersePickerSheetVisible
+
+            PinnedNoteFloatingPill(
+                visible = showFloatingPinnedPill,
+                title = notesUiState.draftTitle,
+                contentPreview = notesUiState.draftContent,
+                onOpenQuickSheet = { notesViewModel.onIntent(NotesIntent.ToggleQuickNoteSheet(true)) },
+                onUnpin = {
+                    notesViewModel.onIntent(NotesIntent.UnpinDraft)
+                    showSnackbar("Apunte desanclado")
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(
+                        end = 16.dp,
+                        bottom = if (isOnMainTabs) 92.dp else 16.dp
+                    )
+                    .zIndex(8f)
+            )
         }
+    }
+
+    LaunchedEffect(notesViewModel, isOnNotesOrEditorRoute) {
+        if (!isOnNotesOrEditorRoute) {
+            notesViewModel.effects.collect { effect ->
+                if (effect is NotesEffect.ShowMessage) {
+                    showSnackbar(effect.message)
+                }
+            }
+        }
+    }
+
+    if (notesUiState.isQuickNoteSheetVisible) {
+        QuickNoteModalSheet(
+            title = notesUiState.draftTitle,
+            content = notesUiState.draftContent,
+            imageCount = notesUiState.draftImagePaths.size,
+            audioCount = notesUiState.draftAudioPaths.size,
+            onUpdateTitle = { notesViewModel.onIntent(NotesIntent.UpdateTitle(it)) },
+            onUpdateContent = { notesViewModel.onIntent(NotesIntent.UpdateContent(it)) },
+            onOpenVersePicker = { notesViewModel.onIntent(NotesIntent.ToggleVersePickerSheet(true)) },
+            onOpenFullEditor = {
+                notesViewModel.onIntent(NotesIntent.ToggleQuickNoteSheet(false))
+                navController.navigate(AppRoute.NoteEditorRoute(notesUiState.editingNoteId)) {
+                    launchSingleTop = true
+                }
+            },
+            onSave = { notesViewModel.onIntent(NotesIntent.SaveNote) },
+            onUnpin = {
+                notesViewModel.onIntent(NotesIntent.UnpinDraft)
+                showSnackbar("Apunte desanclado")
+            },
+            onDismiss = { notesViewModel.onIntent(NotesIntent.ToggleQuickNoteSheet(false)) }
+        )
+    }
+
+    if (notesUiState.isVersePickerSheetVisible) {
+        QuickVersePickerSheet(
+            query = notesUiState.verseSearchQuery,
+            activeVersionId = notesUiState.activeBibleVersionId,
+            isSearching = notesUiState.isSearchingVerses,
+            matches = notesUiState.verseSearchMatches,
+            onQueryChange = { notesViewModel.onIntent(NotesIntent.UpdateVerseSearchQuery(it)) },
+            onSelectVerse = { reference, verseText ->
+                notesViewModel.onIntent(NotesIntent.AppendBibleExcerpt(reference, verseText))
+                showSnackbar("Versículo insertado en el apunte")
+            },
+            onDismiss = { notesViewModel.onIntent(NotesIntent.ToggleVersePickerSheet(false)) }
+        )
     }
 }
 

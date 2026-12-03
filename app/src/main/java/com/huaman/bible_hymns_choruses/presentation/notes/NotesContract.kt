@@ -3,6 +3,7 @@ package com.huaman.bible_hymns_choruses.presentation.notes
 import androidx.compose.runtime.Immutable
 import com.huaman.bible_hymns_choruses.core.util.DateSortOrder
 import com.huaman.bible_hymns_choruses.domain.model.NoteItem
+import com.huaman.bible_hymns_choruses.domain.model.VerseSearchMatch
 
 @Immutable
 data class NotesUiState(
@@ -25,7 +26,14 @@ data class NotesUiState(
     val playingAudioPath: String? = null,
     val playingElapsedSeconds: Int = 0,
     val playingDurationSeconds: Int = 0,
-    val previewImagePath: String? = null
+    val previewImagePath: String? = null,
+    val isDraftPinned: Boolean = false,
+    val isQuickNoteSheetVisible: Boolean = false,
+    val isVersePickerSheetVisible: Boolean = false,
+    val verseSearchQuery: String = "",
+    val isSearchingVerses: Boolean = false,
+    val activeBibleVersionId: String = "RVR1960",
+    val verseSearchMatches: List<VerseSearchMatch> = emptyList()
 )
 
 sealed interface NotesIntent {
@@ -39,6 +47,12 @@ sealed interface NotesIntent {
     data object StopAudioRecording : NotesIntent
     data object CancelAudioRecording : NotesIntent
     data class RemoveAudioPath(val path: String) : NotesIntent
+    data object PinActiveDraft : NotesIntent
+    data object UnpinDraft : NotesIntent
+    data class ToggleQuickNoteSheet(val visible: Boolean) : NotesIntent
+    data class ToggleVersePickerSheet(val visible: Boolean) : NotesIntent
+    data class UpdateVerseSearchQuery(val query: String) : NotesIntent
+    data class AppendBibleExcerpt(val reference: String, val verseText: String) : NotesIntent
     data object SaveNote : NotesIntent
     data class DeleteNote(val id: Int) : NotesIntent
     data object UndoDeleteNote : NotesIntent
@@ -53,4 +67,24 @@ sealed interface NotesEffect {
     data class ShowMessage(val message: String) : NotesEffect
     data class ShowUndoDelete(val message: String) : NotesEffect
     data object NoteSaved : NotesEffect
+}
+
+fun formatBibleExcerptForNote(reference: String, verseText: String): String {
+    val cleanRef = reference.trim()
+    val cleanText = verseText.trim()
+    return if (cleanRef.isEmpty()) {
+        "\"$cleanText\""
+    } else {
+        "$cleanRef\n\"$cleanText\""
+    }
+}
+
+fun appendBibleExcerptToContent(currentContent: String, formattedExcerpt: String): String {
+    if (formattedExcerpt.isBlank()) return currentContent
+    return when {
+        currentContent.isBlank() -> "$formattedExcerpt\n\n"
+        currentContent.endsWith("\n\n") -> "$currentContent$formattedExcerpt\n\n"
+        currentContent.endsWith("\n") -> "$currentContent\n$formattedExcerpt\n\n"
+        else -> "$currentContent\n\n$formattedExcerpt\n\n"
+    }
 }

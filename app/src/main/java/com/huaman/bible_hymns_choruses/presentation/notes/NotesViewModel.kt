@@ -10,11 +10,13 @@ import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.huaman.bible_hymns_choruses.core.datastore.UserPreferencesRepository
 import com.huaman.bible_hymns_choruses.core.util.DateSortOrder
 import com.huaman.bible_hymns_choruses.core.util.extractMonth
 import com.huaman.bible_hymns_choruses.core.util.extractYear
 import com.huaman.bible_hymns_choruses.domain.model.NoteItem
 import com.huaman.bible_hymns_choruses.domain.usecase.ManageNotesUseCase
+import com.huaman.bible_hymns_choruses.domain.usecase.SmartSearchUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -26,6 +28,8 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,15 +39,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NotesViewModel @Inject constructor(
     private val manageNotesUseCase: ManageNotesUseCase,
+    private val smartSearchUseCase: SmartSearchUseCase,
+    private val userPreferencesRepository: UserPreferencesRepository,
     @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -60,6 +72,7 @@ class NotesViewModel @Inject constructor(
     val effects: SharedFlow<NotesEffect> = _effects.asSharedFlow()
 
     private val criteriaFlow = MutableStateFlow(FilterCriteria())
+    private val verseQueryFlow = MutableStateFlow("")
     private var lastDeletedNote: NoteItem? = null
 
     private var mediaPlayer: MediaPlayer? = null
@@ -69,6 +82,7 @@ class NotesViewModel @Inject constructor(
     private var playbackTimerJob: Job? = null
 
     init {
+        observeVerseSearch()
         viewModelScope.launch {
             combine(
                 manageNotesUseCase.observeAll(),
@@ -130,9 +144,47 @@ class NotesViewModel @Inject constructor(
         }
     }
 
+    private fun observeVerseSearch() {
+        viewModelScope.launch {
+            val activeVersionFlow = userPreferencesRepository.userPreferencesFlow
+                .map { it.selectedBibleVersionId }
+                .distinctUntilChanged()
+
+            combine(
+                verseQueryFlow.debounce(150L).distinctUntilChanged(),
+                activeVersionFlow
+            ) { query, versionId -> query to versionId }
+                .flatMapLatest { (query, versionId) ->
+                    flow {
+                        _uiState.update { it.copy(activeBibleVersionId = versionId) }
+                        if (query.isBlank()) {
+                            emit(emptyList())
+                        } else {
+                            _uiState.update { it.copy(isSearchingVerses = true) }
+                            val matches = smartSearchUseCase(query, versionId).bibleMatches
+                            emit(matches)
+                        }
+                    }.flowOn(Dispatchers.IO)
+                }
+                .collect { matches ->
+                    _uiState.update {
+                        it.copy(
+                            isSearchingVerses = false,
+                            verseSearchMatches = matches
+                        )
+                    }
+                }
+        }
+    }
+
     fun onIntent(intent: NotesIntent) {
         when (intent) {
             is NotesIntent.PrepareNewNote -> {
+                val current = _uiState.value
+                if (current.isDraftPinned && current.editingNoteId == 0) {
+                    _uiState.update { it.copy(isQuickNoteSheetVisible = false) }
+                    return
+                }
                 stopAudioRecording(discard = true)
                 stopAudioPlayback()
                 _uiState.update {
@@ -144,19 +196,26 @@ class NotesViewModel @Inject constructor(
                         draftImagePaths = emptyList(),
                         draftAudioPaths = emptyList(),
                         isRecordingAudio = false,
-                        recordingElapsedSeconds = 0
+                        recordingElapsedSeconds = 0,
+                        isDraftPinned = false,
+                        isQuickNoteSheetVisible = false
                     )
                 }
             }
 
             is NotesIntent.LoadNoteForEdit -> {
+                val current = _uiState.value
+                if (current.isDraftPinned && current.editingNoteId == intent.noteId) {
+                    _uiState.update { it.copy(isQuickNoteSheetVisible = false) }
+                    return
+                }
                 stopAudioRecording(discard = true)
                 stopAudioPlayback()
                 if (intent.noteId == 0) {
                     onIntent(NotesIntent.PrepareNewNote)
                     return
                 }
-                val existing = _uiState.value.notes.firstOrNull { it.id == intent.noteId }
+                val existing = current.notes.firstOrNull { it.id == intent.noteId }
                 if (existing != null) {
                     _uiState.update {
                         it.copy(
@@ -167,7 +226,9 @@ class NotesViewModel @Inject constructor(
                             draftImagePaths = existing.imagePaths,
                             draftAudioPaths = existing.audioPaths,
                             isRecordingAudio = false,
-                            recordingElapsedSeconds = 0
+                            recordingElapsedSeconds = 0,
+                            isDraftPinned = false,
+                            isQuickNoteSheetVisible = false
                         )
                     }
                 }
@@ -221,6 +282,82 @@ class NotesViewModel @Inject constructor(
                 }
             }
 
+            is NotesIntent.PinActiveDraft -> {
+                if (_uiState.value.isRecordingAudio) {
+                    stopAudioRecording(discard = false)
+                }
+                stopAudioPlayback()
+                _uiState.update {
+                    it.copy(
+                        isDraftPinned = true,
+                        isQuickNoteSheetVisible = false,
+                        isVersePickerSheetVisible = false
+                    )
+                }
+            }
+
+            is NotesIntent.UnpinDraft -> {
+                _uiState.update {
+                    it.copy(
+                        isDraftPinned = false,
+                        isQuickNoteSheetVisible = false,
+                        isVersePickerSheetVisible = false
+                    )
+                }
+            }
+
+            is NotesIntent.ToggleQuickNoteSheet -> {
+                if (!intent.visible) {
+                    verseQueryFlow.value = ""
+                }
+                _uiState.update {
+                    it.copy(
+                        isQuickNoteSheetVisible = intent.visible,
+                        isVersePickerSheetVisible = if (!intent.visible) false else it.isVersePickerSheetVisible,
+                        verseSearchQuery = if (!intent.visible) "" else it.verseSearchQuery,
+                        verseSearchMatches = if (!intent.visible) emptyList() else it.verseSearchMatches
+                    )
+                }
+            }
+
+            is NotesIntent.ToggleVersePickerSheet -> {
+                if (!intent.visible) {
+                    verseQueryFlow.value = ""
+                }
+                _uiState.update {
+                    it.copy(
+                        isVersePickerSheetVisible = intent.visible,
+                        verseSearchQuery = if (!intent.visible) "" else it.verseSearchQuery,
+                        isSearchingVerses = if (!intent.visible) false else it.isSearchingVerses,
+                        verseSearchMatches = if (!intent.visible) emptyList() else it.verseSearchMatches
+                    )
+                }
+            }
+
+            is NotesIntent.UpdateVerseSearchQuery -> {
+                verseQueryFlow.value = intent.query
+                _uiState.update {
+                    it.copy(
+                        verseSearchQuery = intent.query,
+                        isSearchingVerses = intent.query.isNotBlank()
+                    )
+                }
+            }
+
+            is NotesIntent.AppendBibleExcerpt -> {
+                val formatted = formatBibleExcerptForNote(intent.reference, intent.verseText)
+                verseQueryFlow.value = ""
+                _uiState.update { state ->
+                    state.copy(
+                        draftContent = appendBibleExcerptToContent(state.draftContent, formatted),
+                        isVersePickerSheetVisible = false,
+                        verseSearchQuery = "",
+                        isSearchingVerses = false,
+                        verseSearchMatches = emptyList()
+                    )
+                }
+            }
+
             is NotesIntent.SaveNote -> {
                 if (_uiState.value.isRecordingAudio) {
                     stopAudioRecording(discard = false)
@@ -247,6 +384,16 @@ class NotesViewModel @Inject constructor(
                         audioPaths = state.draftAudioPaths,
                         createdAt = state.editingCreatedAt
                     )
+                    verseQueryFlow.value = ""
+                    _uiState.update {
+                        it.copy(
+                            isDraftPinned = false,
+                            isQuickNoteSheetVisible = false,
+                            isVersePickerSheetVisible = false,
+                            verseSearchQuery = "",
+                            verseSearchMatches = emptyList()
+                        )
+                    }
                     _effects.tryEmit(NotesEffect.ShowMessage("Apunte guardado"))
                     _effects.tryEmit(NotesEffect.NoteSaved)
                 }
@@ -256,6 +403,14 @@ class NotesViewModel @Inject constructor(
                 val target = _uiState.value.notes.firstOrNull { it.id == intent.id }
                 if (target != null && _uiState.value.playingAudioPath in target.audioPaths) {
                     stopAudioPlayback()
+                }
+                if (_uiState.value.isDraftPinned && _uiState.value.editingNoteId == intent.id) {
+                    _uiState.update {
+                        it.copy(
+                            isDraftPinned = false,
+                            isQuickNoteSheetVisible = false
+                        )
+                    }
                 }
                 viewModelScope.launch(Dispatchers.IO) {
                     // Clean up files from any previous deleted note that was not undone

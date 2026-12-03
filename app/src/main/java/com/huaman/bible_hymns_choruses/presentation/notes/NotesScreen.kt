@@ -34,12 +34,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
@@ -49,6 +51,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapVert
@@ -331,6 +334,71 @@ fun NotesScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                 )
 
+                if (uiState.isDraftPinned) {
+                    val pinnedTitle = uiState.draftTitle.trim().ifBlank {
+                        uiState.draftContent.trim().lineSequence().firstOrNull { it.isNotBlank() }
+                            ?: "Apunte en progreso"
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        ),
+                        shape = AppShapes.button,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = AppSpacing.mobileHorizontalMargin,
+                                vertical = AppSpacing.small
+                            )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = AppSpacing.mediumSmall,
+                                    end = AppSpacing.xSmall,
+                                    top = 4.dp,
+                                    bottom = 4.dp
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PictureInPictureAlt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                            )
+                            Text(
+                                text = "Anclado: $pinnedTitle",
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = { onOpenNoteEditor(uiState.editingNoteId) },
+                                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                            ) {
+                                Text("Continuar", style = MaterialTheme.typography.labelLarge)
+                            }
+                            IconButton(
+                                onClick = { viewModel.onIntent(NotesIntent.UnpinDraft) },
+                                modifier = Modifier.size(AppSpacing.minTouchTarget)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Desanclar apunte",
+                                    modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (uiState.filteredNotes.isEmpty() && !uiState.isLoading) {
                     val hasActiveDateFilter = uiState.notes.isNotEmpty()
                     Box(
@@ -420,6 +488,7 @@ fun NoteEditorScreen(
     onNavigateBack: () -> Unit,
     onShowSnackbar: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onPinDraft: (() -> Unit)? = null,
     viewModel: NotesViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -445,21 +514,26 @@ fun NoteEditorScreen(
             )
     }
 
+    val shouldWarnOnExit = hasUnsavedChanges && !uiState.isDraftPinned
+
     val exitWithoutSaving: () -> Unit = {
         if (uiState.isRecordingAudio) {
             viewModel.onIntent(NotesIntent.CancelAudioRecording)
         }
+        viewModel.onIntent(NotesIntent.UnpinDraft)
         onNavigateBack()
     }
     val requestExit: () -> Unit = {
-        if (hasUnsavedChanges) {
+        if (shouldWarnOnExit) {
             showDiscardDialog = true
+        } else if (uiState.isDraftPinned) {
+            onNavigateBack()
         } else {
             exitWithoutSaving()
         }
     }
 
-    BackHandler(enabled = hasUnsavedChanges) {
+    BackHandler(enabled = shouldWarnOnExit) {
         showDiscardDialog = true
     }
 
@@ -560,6 +634,25 @@ fun NoteEditorScreen(
                         }
                     },
                     actions = {
+                        if (onPinDraft != null) {
+                            IconButton(
+                                onClick = {
+                                    viewModel.onIntent(NotesIntent.PinActiveDraft)
+                                    onPinDraft()
+                                },
+                                modifier = Modifier.size(AppSpacing.minTouchTarget)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PictureInPictureAlt,
+                                    contentDescription = "Anclar apunte como acceso flotante",
+                                    tint = if (uiState.isDraftPinned) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
                         TextButton(
                             onClick = { viewModel.onIntent(NotesIntent.SaveNote) },
                             modifier = Modifier
@@ -745,6 +838,7 @@ fun NoteEditorScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .widthIn(max = AppSpacing.maxReadingWidth)
+                                .horizontalScroll(rememberScrollState())
                                 .padding(
                                     horizontal = AppSpacing.mobileHorizontalMargin,
                                     vertical = AppSpacing.small
@@ -805,7 +899,8 @@ fun NoteEditorScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = "Audio",
-                                        style = MaterialTheme.typography.labelLarge
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -833,18 +928,43 @@ fun NoteEditorScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = "Imagen",
-                                    style = MaterialTheme.typography.labelLarge
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1
                                 )
                             }
 
-                            Spacer(Modifier.weight(1f))
+                            FilledTonalButton(
+                                onClick = { viewModel.onIntent(NotesIntent.ToggleVersePickerSheet(true)) },
+                                shape = AppShapes.button,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                contentPadding = PaddingValues(horizontal = AppSpacing.mediumSmall),
+                                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Versículo",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1
+                                )
+                            }
 
                             val attachmentCount = uiState.draftImagePaths.size + uiState.draftAudioPaths.size
                             if (attachmentCount > 0) {
                                 Text(
                                     text = if (attachmentCount == 1) "1 adjunto" else "$attachmentCount adjuntos",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(start = AppSpacing.xSmall)
                                 )
                             }
                         }
