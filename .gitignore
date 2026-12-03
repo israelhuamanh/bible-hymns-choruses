@@ -14,3 +14,8 @@
 .cxx
 local.properties
 .agent/skills/
+*.apk
+*.aab
+*.jks
+*.keystore
+
