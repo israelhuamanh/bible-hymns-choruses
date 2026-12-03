@@ -169,8 +169,12 @@ class SongsViewModel @Inject constructor(
                         _uiState.update { it.copy(jumpNumberQuery = "") }
                         _effects.tryEmit(SongsEffect.NavigateToSongDetail(song.id))
                     } else {
+                        val singularLabel = when (type) {
+                            SongType.HYMN -> "Himno"
+                            SongType.CHORUS -> "Coro"
+                        }
                         _effects.tryEmit(
-                            SongsEffect.ShowMessage("No se encontró ${type.label.dropLast(1)} #$num")
+                            SongsEffect.ShowMessage("No se encontró $singularLabel #$num")
                         )
                     }
                 }

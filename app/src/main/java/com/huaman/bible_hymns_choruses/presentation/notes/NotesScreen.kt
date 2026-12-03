@@ -49,6 +49,8 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,26 +67,31 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huaman.bible_hymns_choruses.core.designsystem.components.EmptyStateView
 import com.huaman.bible_hymns_choruses.core.designsystem.components.SectionTopBar
@@ -393,6 +400,44 @@ fun NoteEditorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showDiscardDialog by remember { mutableStateOf(false) }
+
+    val originalNote = remember(uiState.notes, noteId) {
+        if (noteId == 0) null else uiState.notes.firstOrNull { it.id == noteId }
+    }
+    val hasUnsavedChanges = if (noteId == 0) {
+        uiState.draftTitle.isNotBlank() ||
+            uiState.draftContent.isNotBlank() ||
+            uiState.draftImagePaths.isNotEmpty() ||
+            uiState.draftAudioPaths.isNotEmpty() ||
+            uiState.isRecordingAudio
+    } else {
+        originalNote != null && uiState.editingNoteId == noteId && (
+            uiState.draftTitle != originalNote.title ||
+                uiState.draftContent != originalNote.content ||
+                uiState.draftImagePaths != originalNote.imagePaths ||
+                uiState.draftAudioPaths != originalNote.audioPaths ||
+                uiState.isRecordingAudio
+            )
+    }
+
+    val exitWithoutSaving: () -> Unit = {
+        if (uiState.isRecordingAudio) {
+            viewModel.onIntent(NotesIntent.CancelAudioRecording)
+        }
+        onNavigateBack()
+    }
+    val requestExit: () -> Unit = {
+        if (hasUnsavedChanges) {
+            showDiscardDialog = true
+        } else {
+            exitWithoutSaving()
+        }
+    }
+
+    BackHandler(enabled = hasUnsavedChanges) {
+        showDiscardDialog = true
+    }
 
     LaunchedEffect(noteId) {
         if (noteId == 0) {
@@ -430,6 +475,37 @@ fun NoteEditorScreen(
         }
     }
 
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            shape = AppShapes.dialog,
+            title = { Text("¿Descartar cambios?") },
+            text = { Text("Los cambios que no guardes en este apunte se perderán.") },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDiscardDialog = false },
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                ) {
+                    Text("Seguir editando")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        exitWithoutSaving()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                ) {
+                    Text("Descartar")
+                }
+            }
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -446,12 +522,7 @@ fun NoteEditorScreen(
                     },
                     navigationIcon = {
                         IconButton(
-                            onClick = {
-                                if (uiState.isRecordingAudio) {
-                                    viewModel.onIntent(NotesIntent.CancelAudioRecording)
-                                }
-                                onNavigateBack()
-                            },
+                            onClick = requestExit,
                             modifier = Modifier.size(AppSpacing.minTouchTarget)
                         ) {
                             Icon(
@@ -803,8 +874,9 @@ private fun ResponsiveImageThumbnail(
     onClick: () -> Unit,
     onRemove: (() -> Unit)?
 ) {
-    val configuration = LocalConfiguration.current
-    val thumbWidth: Dp = (configuration.screenWidthDp.dp * 0.34f).coerceIn(112.dp, 180.dp)
+    val windowSize = LocalWindowInfo.current.containerSize
+    val windowWidthDp = with(LocalDensity.current) { windowSize.width.toDp() }
+    val thumbWidth: Dp = (windowWidthDp * 0.34f).coerceIn(112.dp, 180.dp)
     val thumbHeight: Dp = (thumbWidth * 0.78f).coerceIn(88.dp, 140.dp)
 
     val imageBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = filePath) {
@@ -882,9 +954,12 @@ private fun ProportionalImagePreviewDialog(
     filePath: String,
     onDismiss: () -> Unit
 ) {
-    val configuration = LocalConfiguration.current
-    val maxDialogWidth = (configuration.screenWidthDp.dp * 0.86f).coerceIn(260.dp, 560.dp)
-    val maxDialogHeight = (configuration.screenHeightDp.dp * 0.62f).coerceIn(240.dp, 620.dp)
+    val windowSize = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val windowWidthDp = with(density) { windowSize.width.toDp() }
+    val windowHeightDp = with(density) { windowSize.height.toDp() }
+    val maxDialogWidth = (windowWidthDp * 0.86f).coerceIn(260.dp, 560.dp)
+    val maxDialogHeight = (windowHeightDp * 0.62f).coerceIn(240.dp, 620.dp)
 
     val imageBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = filePath) {
         value = withContext(Dispatchers.IO) {

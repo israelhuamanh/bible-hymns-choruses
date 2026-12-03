@@ -45,7 +45,10 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,7 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huaman.bible_hymns_choruses.core.designsystem.components.EmptyStateView
 import com.huaman.bible_hymns_choruses.core.designsystem.components.SectionTopBar
@@ -569,6 +572,20 @@ fun BookmarkDetailScreen(
     var draftNote by rememberSaveable(bookmarkId, item?.note) {
         mutableStateOf(item?.note.orEmpty())
     }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+
+    val hasUnsavedNoteChanges = isEditingNote && item != null && draftNote != item.note.orEmpty()
+    val requestExit: () -> Unit = {
+        if (hasUnsavedNoteChanges) {
+            showDiscardDialog = true
+        } else {
+            onNavigateBack()
+        }
+    }
+
+    BackHandler(enabled = hasUnsavedNoteChanges) {
+        showDiscardDialog = true
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
@@ -589,6 +606,39 @@ fun BookmarkDetailScreen(
         }
     }
 
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            shape = AppShapes.dialog,
+            title = { Text("¿Descartar cambios?") },
+            text = { Text("Los cambios que no guardes en tu nota personal se perderán.") },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDiscardDialog = false },
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                ) {
+                    Text("Seguir editando")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        draftNote = item?.note.orEmpty()
+                        isEditingNote = false
+                        onNavigateBack()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                ) {
+                    Text("Descartar")
+                }
+            }
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -605,7 +655,7 @@ fun BookmarkDetailScreen(
                     },
                     navigationIcon = {
                         IconButton(
-                            onClick = onNavigateBack,
+                            onClick = requestExit,
                             modifier = Modifier.size(AppSpacing.minTouchTarget)
                         ) {
                             Icon(
