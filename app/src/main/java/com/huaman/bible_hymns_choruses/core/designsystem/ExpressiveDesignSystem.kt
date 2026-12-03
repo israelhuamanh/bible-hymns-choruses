@@ -12,7 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 @Composable
 fun ExpressiveAppTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val useDarkTheme = when (themeMode) {
