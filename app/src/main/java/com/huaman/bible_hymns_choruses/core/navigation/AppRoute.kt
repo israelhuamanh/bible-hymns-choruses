@@ -38,6 +38,9 @@ sealed interface AppRoute {
     ) : AppRoute
 
     @Serializable
+    data object NotesRoute : AppRoute
+
+    @Serializable
     data class NoteEditorRoute(
         val noteId: Int = 0
     ) : AppRoute
