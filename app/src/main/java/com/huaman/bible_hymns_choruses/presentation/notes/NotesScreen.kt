@@ -5,6 +5,7 @@ package com.huaman.bible_hymns_choruses.presentation.notes
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +37,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -43,18 +45,21 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -62,8 +67,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,14 +84,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -131,122 +137,115 @@ fun NotesScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        Column(
+    val notesSubtitle = when (val total = uiState.notes.size) {
+        0 -> null
+        1 -> "1 apunte guardado sin conexión"
+        else -> "$total apuntes guardados sin conexión"
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            if (uiState.notes.isNotEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = { onOpenNoteEditor(0) },
+                    shape = AppShapes.card,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "Nuevo apunte",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                )
+            }
+        }
+    ) { innerPadding ->
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = AppSpacing.maxReadingWidth)
+                .padding(innerPadding)
+                .statusBarsPadding(),
+            contentAlignment = Alignment.TopCenter
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.mobileHorizontalMargin, vertical = AppSpacing.mediumSmall),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
+                    .fillMaxSize()
+                    .widthIn(max = AppSpacing.maxReadingWidth)
             ) {
-                SectionTopBar(
-                    title = "Apuntes",
-                    navigationIcon = if (onNavigateBack != null) {
-                        {
-                            IconButton(
-                                onClick = onNavigateBack,
-                                modifier = Modifier.size(AppSpacing.minTouchTarget)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Volver"
-                                )
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    actions = {
-                        Button(
-                            onClick = { onOpenNoteEditor(0) },
-                            shape = AppShapes.button,
-                            contentPadding = PaddingValues(horizontal = AppSpacing.medium),
-                            modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(AppSpacing.secondaryIconSize)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Nuevo apunte",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    }
-                )
-
-                // Date Sort Order + Year & Month Filter Row
-                if (uiState.notes.isNotEmpty()) {
-                    val chipColors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    val chipBorder = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = false,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant,
-                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                    )
-
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        item(key = "notes_sort_order_chip") {
-                            FilterChip(
-                                selected = true,
-                                onClick = { viewModel.onIntent(NotesIntent.ToggleSortOrder) },
-                                leadingIcon = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = AppSpacing.mobileHorizontalMargin,
+                            vertical = AppSpacing.mediumSmall
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
+                ) {
+                    SectionTopBar(
+                        title = "Apuntes",
+                        subtitle = notesSubtitle,
+                        navigationIcon = if (onNavigateBack != null) {
+                            {
+                                IconButton(
+                                    onClick = onNavigateBack,
+                                    modifier = Modifier.size(AppSpacing.minTouchTarget)
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.SwapVert,
-                                        contentDescription = "Ordenar por fecha",
-                                        modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Volver"
                                     )
-                                },
-                                label = {
-                                    Text(
-                                        text = uiState.sortOrder.label,
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                },
-                                shape = AppShapes.chip,
-                                colors = chipColors,
-                                border = chipBorder
-                            )
+                                }
+                            }
+                        } else {
+                            null
                         }
+                    )
 
-                        if (uiState.availableYears.isNotEmpty()) {
-                            item(key = "notes_year_all") {
-                                val selected = uiState.selectedYear == null
+                    // Date Sort Order + Year & Month Filter Row
+                    if (uiState.notes.isNotEmpty()) {
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        val chipBorder = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = false,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant,
+                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        )
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            item(key = "notes_sort_order_chip") {
                                 FilterChip(
-                                    selected = selected,
-                                    onClick = { viewModel.onIntent(NotesIntent.SelectYear(null)) },
+                                    selected = true,
+                                    onClick = { viewModel.onIntent(NotesIntent.ToggleSortOrder) },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Rounded.CalendarMonth,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
+                                            imageVector = Icons.Rounded.SwapVert,
+                                            contentDescription = "Ordenar por fecha",
+                                            modifier = Modifier.size(AppSpacing.secondaryIconSize)
                                         )
                                     },
                                     label = {
                                         Text(
-                                            text = "Todos los años",
+                                            text = uiState.sortOrder.label,
                                             style = MaterialTheme.typography.labelLarge
                                         )
                                     },
@@ -256,120 +255,146 @@ fun NotesScreen(
                                 )
                             }
 
-                            items(uiState.availableYears, key = { "notes_year_$it" }) { year ->
-                                val selected = uiState.selectedYear == year
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = {
-                                        viewModel.onIntent(
-                                            NotesIntent.SelectYear(if (selected) null else year)
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = year.toString(),
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                    },
-                                    shape = AppShapes.chip,
-                                    colors = chipColors,
-                                    border = chipBorder
-                                )
-                            }
-                        }
+                            if (uiState.availableYears.isNotEmpty()) {
+                                item(key = "notes_year_all") {
+                                    val selected = uiState.selectedYear == null
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { viewModel.onIntent(NotesIntent.SelectYear(null)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CalendarMonth,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = "Todos los años",
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        },
+                                        shape = AppShapes.chip,
+                                        colors = chipColors,
+                                        border = chipBorder
+                                    )
+                                }
 
-                        if (uiState.availableMonths.size > 1 || uiState.selectedMonth != null) {
-                            items(uiState.availableMonths, key = { "notes_month_$it" }) { month ->
-                                val selected = uiState.selectedMonth == month
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = {
-                                        viewModel.onIntent(
-                                            NotesIntent.SelectMonth(if (selected) null else month)
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = spanishMonthAbbrev(month),
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                    },
-                                    shape = AppShapes.chip,
-                                    colors = chipColors,
-                                    border = chipBorder
-                                )
+                                items(uiState.availableYears, key = { "notes_year_$it" }) { year ->
+                                    val selected = uiState.selectedYear == year
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            viewModel.onIntent(
+                                                NotesIntent.SelectYear(if (selected) null else year)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = year.toString(),
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        },
+                                        shape = AppShapes.chip,
+                                        colors = chipColors,
+                                        border = chipBorder
+                                    )
+                                }
+                            }
+
+                            if (uiState.availableMonths.size > 1 || uiState.selectedMonth != null) {
+                                items(uiState.availableMonths, key = { "notes_month_$it" }) { month ->
+                                    val selected = uiState.selectedMonth == month
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            viewModel.onIntent(
+                                                NotesIntent.SelectMonth(if (selected) null else month)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = spanishMonthAbbrev(month),
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                        },
+                                        shape = AppShapes.chip,
+                                        colors = chipColors,
+                                        border = chipBorder
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            )
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
 
-            if (uiState.filteredNotes.isEmpty() && !uiState.isLoading) {
-                val hasActiveDateFilter = uiState.notes.isNotEmpty()
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    EmptyStateView(
-                        icon = Icons.Rounded.EditNote,
-                        title = if (hasActiveDateFilter) {
-                            "No hay apuntes en este filtro de fecha"
-                        } else {
-                            "Aún no tienes apuntes"
-                        },
-                        description = if (hasActiveDateFilter) {
-                            "Prueba con otro año o mes para ver tus apuntes guardados."
-                        } else {
-                            "Crea apuntes con título, texto, grabaciones de voz e imágenes sin conexión."
-                        },
-                        actionLabel = if (hasActiveDateFilter) {
-                            "Ver todos los apuntes"
-                        } else {
-                            "Crear primer apunte"
-                        },
-                        onActionClick = {
-                            if (hasActiveDateFilter) {
-                                viewModel.onIntent(NotesIntent.SelectYear(null))
-                                viewModel.onIntent(NotesIntent.SelectMonth(null))
+                if (uiState.filteredNotes.isEmpty() && !uiState.isLoading) {
+                    val hasActiveDateFilter = uiState.notes.isNotEmpty()
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EmptyStateView(
+                            icon = Icons.Rounded.EditNote,
+                            title = if (hasActiveDateFilter) {
+                                "No hay apuntes en este filtro de fecha"
                             } else {
-                                onOpenNoteEditor(0)
+                                "Aún no tienes apuntes"
+                            },
+                            description = if (hasActiveDateFilter) {
+                                "Prueba con otro año o mes para ver tus apuntes guardados."
+                            } else {
+                                "Crea apuntes con título, texto, grabaciones de voz e imágenes sin conexión."
+                            },
+                            actionLabel = if (hasActiveDateFilter) {
+                                "Ver todos los apuntes"
+                            } else {
+                                "Crear primer apunte"
+                            },
+                            onActionClick = {
+                                if (hasActiveDateFilter) {
+                                    viewModel.onIntent(NotesIntent.SelectYear(null))
+                                    viewModel.onIntent(NotesIntent.SelectMonth(null))
+                                } else {
+                                    onOpenNoteEditor(0)
+                                }
                             }
-                        }
-                    )
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 120.dp)
-                ) {
-                    itemsIndexed(
-                        items = uiState.filteredNotes,
-                        key = { _, note -> note.id }
-                    ) { index, note ->
-                        NoteEditorialRow(
-                            note = note,
-                            playingAudioPath = uiState.playingAudioPath,
-                            playingElapsedSeconds = uiState.playingElapsedSeconds,
-                            playingDurationSeconds = uiState.playingDurationSeconds,
-                            onClick = { onOpenNoteEditor(note.id) },
-                            onToggleAudio = { path -> viewModel.onIntent(NotesIntent.TogglePlayAudio(path)) },
-                            onPreviewImage = { path -> viewModel.onIntent(NotesIntent.OpenImagePreview(path)) },
-                            onDelete = { viewModel.onIntent(NotesIntent.DeleteNote(note.id)) }
                         )
-                        if (index < uiState.filteredNotes.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = AppSpacing.mobileHorizontalMargin),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 96.dp)
+                    ) {
+                        itemsIndexed(
+                            items = uiState.filteredNotes,
+                            key = { _, note -> note.id }
+                        ) { index, note ->
+                            NoteEditorialRow(
+                                note = note,
+                                playingAudioPath = uiState.playingAudioPath,
+                                playingElapsedSeconds = uiState.playingElapsedSeconds,
+                                playingDurationSeconds = uiState.playingDurationSeconds,
+                                onClick = { onOpenNoteEditor(note.id) },
+                                onToggleAudio = { path -> viewModel.onIntent(NotesIntent.TogglePlayAudio(path)) },
+                                onPreviewImage = { path -> viewModel.onIntent(NotesIntent.OpenImagePreview(path)) },
+                                onDelete = { viewModel.onIntent(NotesIntent.DeleteNote(note.id)) }
                             )
+                            if (index < uiState.filteredNotes.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = AppSpacing.mobileHorizontalMargin),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                )
+                            }
                         }
                     }
                 }
@@ -387,8 +412,9 @@ fun NotesScreen(
 }
 
 /**
- * Dedicated full-screen window for creating or editing an Apunte (navigated via [AppRoute.NoteEditorRoute]),
- * supporting multiple in-app voice recordings (AAC-LC 44.1kHz/32kbps) and responsive image attachments.
+ * Editorial full-screen canvas for creating or editing an Apunte (`AppRoute.NoteEditorRoute`),
+ * with borderless title/body writing surface, keyboard-attached multimedia accessory toolbar,
+ * and unsaved-changes confirmation guard.
  */
 @Composable
 fun NoteEditorScreen(
@@ -506,6 +532,10 @@ fun NoteEditorScreen(
         )
     }
 
+    val displayTimestamp = remember(uiState.editingCreatedAt, noteId) {
+        uiState.editingCreatedAt ?: System.currentTimeMillis()
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -532,17 +562,18 @@ fun NoteEditorScreen(
                         }
                     },
                     actions = {
-                        Button(
+                        TextButton(
                             onClick = { viewModel.onIntent(NotesIntent.SaveNote) },
-                            shape = AppShapes.button,
-                            contentPadding = PaddingValues(horizontal = AppSpacing.medium),
                             modifier = Modifier
-                                .padding(end = AppSpacing.small)
+                                .padding(end = AppSpacing.xSmall)
                                 .heightIn(min = AppSpacing.minTouchTarget)
                         ) {
                             Text(
                                 text = "Guardar",
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     },
@@ -557,188 +588,270 @@ fun NoteEditorScreen(
             }
         }
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .navigationBarsPadding()
-                .imePadding(),
-            contentAlignment = Alignment.TopCenter
+                .imePadding()
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = AppSpacing.maxReadingWidth)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = AppSpacing.mobileHorizontalMargin, vertical = AppSpacing.medium),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter
             ) {
-                OutlinedTextField(
-                    value = uiState.draftTitle,
-                    onValueChange = { viewModel.onIntent(NotesIntent.UpdateTitle(it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.titleLarge,
-                    label = { Text("Título del apunte") },
-                    placeholder = { Text("Ej. Predicación dominical, Estudio bíblico...") },
-                    singleLine = true,
-                    shape = AppShapes.button,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                )
-
-                OutlinedTextField(
-                    value = uiState.draftContent,
-                    onValueChange = { viewModel.onIntent(NotesIntent.UpdateContent(it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    label = { Text("Contenido del apunte") },
-                    placeholder = { Text("Escribe aquí tus ideas, bosquejos o reflexiones...") },
-                    minLines = 6,
-                    maxLines = 16,
-                    shape = AppShapes.button,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                )
-
-                // Action Row: In-app Voice Recorder + Image Picker
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = AppSpacing.maxReadingWidth)
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = AppSpacing.large,
+                            vertical = AppSpacing.medium
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
                 ) {
-                    if (uiState.isRecordingAudio) {
-                        Button(
-                            onClick = { viewModel.onIntent(NotesIntent.StopAudioRecording) },
-                            shape = AppShapes.button,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = AppSpacing.minTouchTarget)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Stop,
-                                contentDescription = null,
-                                modifier = Modifier.size(AppSpacing.secondaryIconSize)
-                            )
-                            Spacer(Modifier.width(AppSpacing.small))
-                            Text(
-                                text = "Detener (${formatDurationSeconds(uiState.recordingElapsedSeconds)})",
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    } else {
-                        FilledTonalButton(
-                            onClick = {
-                                val hasMicPerm = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.RECORD_AUDIO
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (hasMicPerm) {
-                                    viewModel.onIntent(NotesIntent.StartAudioRecording)
-                                } else {
-                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    Text(
+                        text = formatShortSpanishDate(displayTimestamp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // Open borderless title field (editorial notebook canvas)
+                    BasicTextField(
+                        value = uiState.draftTitle,
+                        onValueChange = { viewModel.onIntent(NotesIntent.UpdateTitle(it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.headlineSmall.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        singleLine = false,
+                        maxLines = 3,
+                        decorationBox = { innerTextField ->
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                if (uiState.draftTitle.isEmpty()) {
+                                    Text(
+                                        text = "Título del apunte",
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                    )
                                 }
-                            },
-                            shape = AppShapes.button,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = AppSpacing.minTouchTarget)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Mic,
-                                contentDescription = null,
-                                modifier = Modifier.size(AppSpacing.secondaryIconSize)
-                            )
-                            Spacer(Modifier.width(AppSpacing.small))
+                                innerTextField()
+                            }
+                        }
+                    )
+
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                    )
+
+                    // Open borderless body writing canvas
+                    BasicTextField(
+                        value = uiState.draftContent,
+                        onValueChange = { viewModel.onIntent(NotesIntent.UpdateContent(it)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 180.dp),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            lineHeight = 25.sp
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        decorationBox = { innerTextField ->
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                if (uiState.draftContent.isEmpty()) {
+                                    Text(
+                                        text = "Empieza a escribir tus ideas, bosquejos o reflexiones…",
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            lineHeight = 25.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    )
+
+                    // Responsive Images Section
+                    if (uiState.draftImagePaths.isNotEmpty()) {
+                        Spacer(Modifier.height(AppSpacing.xSmall))
+                        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
                             Text(
-                                text = "Grabar audio",
+                                text = "Imágenes (${uiState.draftImagePaths.size})",
                                 style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)
+                            ) {
+                                items(uiState.draftImagePaths, key = { it }) { path ->
+                                    ResponsiveImageThumbnail(
+                                        filePath = path,
+                                        onClick = { viewModel.onIntent(NotesIntent.OpenImagePreview(path)) },
+                                        onRemove = { viewModel.onIntent(NotesIntent.RemoveImagePath(path)) }
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    FilledTonalButton(
-                        onClick = {
-                            imagePickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    // Multiple Voice Recordings Section
+                    if (uiState.draftAudioPaths.isNotEmpty()) {
+                        Spacer(Modifier.height(AppSpacing.xSmall))
+                        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
+                            Text(
+                                text = "Grabaciones de voz (${uiState.draftAudioPaths.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        },
-                        shape = AppShapes.button,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = AppSpacing.minTouchTarget)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Image,
-                            contentDescription = null,
-                            modifier = Modifier.size(AppSpacing.secondaryIconSize)
-                        )
-                        Spacer(Modifier.width(AppSpacing.small))
-                        Text(
-                            text = "Agregar imagen",
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                            uiState.draftAudioPaths.forEachIndexed { index, audioPath ->
+                                AudioAttachmentRow(
+                                    index = index + 1,
+                                    filePath = audioPath,
+                                    isPlaying = uiState.playingAudioPath == audioPath,
+                                    playingElapsedSeconds = uiState.playingElapsedSeconds,
+                                    playingDurationSeconds = uiState.playingDurationSeconds,
+                                    onTogglePlay = { viewModel.onIntent(NotesIntent.TogglePlayAudio(audioPath)) },
+                                    onRemove = { viewModel.onIntent(NotesIntent.RemoveAudioPath(audioPath)) }
+                                )
+                            }
+                        }
                     }
-                }
 
-                // Responsive Images Section
-                if (uiState.draftImagePaths.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-                        Text(
-                            text = "Imágenes (${uiState.draftImagePaths.size})",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        LazyRow(
+                    Spacer(Modifier.height(AppSpacing.large))
+                }
+            }
+
+            // Keyboard-attached accessory toolbar (always accessible while writing)
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = AppSpacing.maxReadingWidth)
+                                .padding(
+                                    horizontal = AppSpacing.mobileHorizontalMargin,
+                                    vertical = AppSpacing.small
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)
                         ) {
-                            items(uiState.draftImagePaths, key = { it }) { path ->
-                                ResponsiveImageThumbnail(
-                                    filePath = path,
-                                    onClick = { viewModel.onIntent(NotesIntent.OpenImagePreview(path)) },
-                                    onRemove = { viewModel.onIntent(NotesIntent.RemoveImagePath(path)) }
+                            if (uiState.isRecordingAudio) {
+                                FilledTonalButton(
+                                    onClick = { viewModel.onIntent(NotesIntent.StopAudioRecording) },
+                                    shape = AppShapes.button,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = AppSpacing.mediumSmall),
+                                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Stop,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Detener (${formatDurationSeconds(uiState.recordingElapsedSeconds)})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1
+                                    )
+                                }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = {
+                                        val hasMicPerm = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECORD_AUDIO
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (hasMicPerm) {
+                                            viewModel.onIntent(NotesIntent.StartAudioRecording)
+                                        } else {
+                                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    },
+                                    shape = AppShapes.button,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = AppSpacing.mediumSmall),
+                                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Audio",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+
+                            FilledTonalButton(
+                                onClick = {
+                                    imagePickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                shape = AppShapes.button,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                contentPadding = PaddingValues(horizontal = AppSpacing.mediumSmall),
+                                modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Image,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Imagen",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+
+                            Spacer(Modifier.weight(1f))
+
+                            val attachmentCount = uiState.draftImagePaths.size + uiState.draftAudioPaths.size
+                            if (attachmentCount > 0) {
+                                Text(
+                                    text = if (attachmentCount == 1) "1 adjunto" else "$attachmentCount adjuntos",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
                 }
-
-                // Multiple Voice Recordings Section
-                if (uiState.draftAudioPaths.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
-                        Text(
-                            text = "Grabaciones de voz (${uiState.draftAudioPaths.size})",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        uiState.draftAudioPaths.forEachIndexed { index, audioPath ->
-                            AudioAttachmentRow(
-                                index = index + 1,
-                                filePath = audioPath,
-                                isPlaying = uiState.playingAudioPath == audioPath,
-                                playingElapsedSeconds = uiState.playingElapsedSeconds,
-                                playingDurationSeconds = uiState.playingDurationSeconds,
-                                onTogglePlay = { viewModel.onIntent(NotesIntent.TogglePlayAudio(audioPath)) },
-                                onRemove = { viewModel.onIntent(NotesIntent.RemoveAudioPath(audioPath)) }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(AppSpacing.large))
             }
         }
     }
@@ -763,6 +876,8 @@ private fun NoteEditorialRow(
     onPreviewImage: (String) -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -784,13 +899,55 @@ private fun NoteEditorialRow(
                 modifier = Modifier
                     .weight(1f)
                     .padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
             ) {
-                Text(
-                    text = formatShortSpanishDate(note.createdAt),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = formatShortSpanishDate(note.createdAt),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (note.imagePaths.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Image,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = note.imagePaths.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (note.audioPaths.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = note.audioPaths.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 Text(
                     text = note.title.ifBlank { "Apunte sin título" },
                     style = MaterialTheme.typography.titleMedium,
@@ -804,16 +961,58 @@ private fun NoteEditorialRow(
                 )
             }
 
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(AppSpacing.minTouchTarget)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Eliminar apunte",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(AppSpacing.minTouchTarget)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "Más opciones para ${note.title.ifBlank { "apunte" }}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Abrir y editar") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "Eliminar",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        }
+                    )
+                }
             }
         }
 
@@ -865,7 +1064,7 @@ private fun NoteEditorialRow(
 }
 
 /**
- * Responsive image thumbnail proportional to screen width so images never take over the screen,
+ * Responsive image thumbnail proportional to window width so images never take over the screen,
  * adapting across compact phones, foldables, and tablets.
  */
 @Composable

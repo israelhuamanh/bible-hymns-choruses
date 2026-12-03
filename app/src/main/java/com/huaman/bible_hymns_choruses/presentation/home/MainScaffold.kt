@@ -3,31 +3,15 @@
 package com.huaman.bible_hymns_choruses.presentation.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -48,44 +32,27 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -320,75 +287,13 @@ fun MainScaffold(
         )
     )
 
-    val adaptiveLayoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(
-        currentWindowAdaptiveInfo()
-    )
-    val useFloatingCompactBar = adaptiveLayoutType == NavigationSuiteType.NavigationBar
-    val bibleUiState by bibleViewModel.uiState.collectAsStateWithLifecycle()
-    val hasBibleSelection = bibleUiState.selectedVerseIds.isNotEmpty()
-    var isFloatingBarVisible by rememberSaveable { mutableStateOf(true) }
-    var scrollDeltaAccumulator by remember { mutableFloatStateOf(0f) }
-
-    val activeListState = when (activeTab) {
-        ActiveAppTab.HOME -> homeListState
-        ActiveAppTab.BIBLE -> bibleListState
-        ActiveAppTab.SONGS -> songsListState
-        ActiveAppTab.BOOKMARKS -> bookmarksListState
-    }
-
-    LaunchedEffect(activeTab) {
-        isFloatingBarVisible = true
-        scrollDeltaAccumulator = 0f
-    }
-
-    LaunchedEffect(activeTab, activeListState) {
-        snapshotFlow {
-            Triple(
-                activeListState.firstVisibleItemIndex,
-                activeListState.firstVisibleItemScrollOffset,
-                activeListState.canScrollForward
-            )
-        }.collect { (firstIdx, firstOffset, canScrollForward) ->
-            if ((firstIdx == 0 && firstOffset == 0) || !canScrollForward) {
-                isFloatingBarVisible = true
-                scrollDeltaAccumulator = 0f
-            }
-        }
-    }
-
-    val floatingBarNestedScroll = remember(useFloatingCompactBar) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!useFloatingCompactBar) return Offset.Zero
-                val dy = available.y
-                if (dy == 0f) return Offset.Zero
-                if ((scrollDeltaAccumulator > 0f && dy < 0f) || (scrollDeltaAccumulator < 0f && dy > 0f)) {
-                    scrollDeltaAccumulator = 0f
-                }
-                scrollDeltaAccumulator += dy
-                if (scrollDeltaAccumulator < -28f) {
-                    isFloatingBarVisible = false
-                    scrollDeltaAccumulator = 0f
-                } else if (scrollDeltaAccumulator > 20f) {
-                    isFloatingBarVisible = true
-                    scrollDeltaAccumulator = 0f
-                }
-                return Offset.Zero
-            }
-        }
-    }
-
-    val showFloatingBar = useFloatingCompactBar &&
-        isFloatingBarVisible &&
-        !(activeTab == ActiveAppTab.BIBLE && hasBibleSelection)
-
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = if (showFloatingBar) 88.dp else 16.dp)
+                modifier = Modifier.padding(bottom = 16.dp)
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -412,11 +317,6 @@ fun MainScaffold(
                     }
 
                     NavigationSuiteScaffold(
-                        layoutType = if (useFloatingCompactBar) {
-                            NavigationSuiteType.None
-                        } else {
-                            adaptiveLayoutType
-                        },
                         navigationSuiteItems = {
                             MainDestination.entries.forEach { destination ->
                                 val selected = destination.tab == activeTab
@@ -456,11 +356,7 @@ fun MainScaffold(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .nestedScroll(floatingBarNestedScroll)
-                        ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
                             if (ActiveAppTab.HOME in visitedTabs) {
                                 KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.HOME) {
                                     HomeScreen(
@@ -560,26 +456,6 @@ fun MainScaffold(
                                         viewModel = bookmarksViewModel
                                     )
                                 }
-                            }
-
-                            AnimatedVisibility(
-                                visible = showFloatingBar,
-                                enter = fadeIn(animationSpec = tween(180)) +
-                                    slideInVertically(
-                                        animationSpec = tween(220, easing = FastOutSlowInEasing)
-                                    ) { it },
-                                exit = fadeOut(animationSpec = tween(150)) +
-                                    slideOutVertically(
-                                        animationSpec = tween(200, easing = FastOutSlowInEasing)
-                                    ) { it },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .zIndex(10f)
-                            ) {
-                                FloatingTabBar(
-                                    activeTab = activeTab,
-                                    onSelectTab = selectTab
-                                )
                             }
                         }
                     }
@@ -710,106 +586,5 @@ private fun KeepAliveTabContainer(
             )
     ) {
         content()
-    }
-}
-
-@Composable
-private fun FloatingTabBar(
-    activeTab: ActiveAppTab,
-    onSelectTab: (ActiveAppTab) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.98f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 8.dp,
-        tonalElevation = 2.dp,
-        modifier = modifier
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .widthIn(max = 460.dp)
-            .fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MainDestination.entries.forEach { destination ->
-                val isSelected = destination.tab == activeTab
-                val pillColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                    } else {
-                        Color.Transparent
-                    },
-                    animationSpec = tween(durationMillis = 180),
-                    label = "FloatingTabPillColor"
-                )
-                val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = tween(durationMillis = 180),
-                    label = "FloatingTabTextColor"
-                )
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 52.dp)
-                        .clip(CircleShape)
-                        .semantics {
-                            selected = isSelected
-                        }
-                        .clickable(
-                            role = Role.Tab,
-                            onClick = { onSelectTab(destination.tab) }
-                        )
-                        .padding(vertical = 4.dp, horizontal = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = pillColor,
-                        modifier = Modifier.matchParentSize()
-                    ) {}
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) {
-                                destination.selectedIcon
-                            } else {
-                                destination.unselectedIcon
-                            },
-                            contentDescription = null,
-                            tint = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                contentColor
-                            },
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = destination.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                            ),
-                            color = contentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
     }
 }

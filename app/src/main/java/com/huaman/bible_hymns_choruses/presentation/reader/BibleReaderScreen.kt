@@ -203,7 +203,7 @@ fun BibleReaderScreen(
                         start = AppSpacing.large,
                         end = AppSpacing.large,
                         top = AppSpacing.large,
-                        bottom = if (uiState.selectedVerseIds.isNotEmpty()) 128.dp else AppSpacing.floatingTabBarClearance
+                        bottom = if (uiState.selectedVerseIds.isNotEmpty()) 112.dp else AppSpacing.xxLarge
                     ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
                 ) {
