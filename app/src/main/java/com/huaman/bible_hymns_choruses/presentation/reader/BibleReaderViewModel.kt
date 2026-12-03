@@ -386,6 +386,19 @@ class BibleReaderViewModel @Inject constructor(
                 }
             }
 
+            is BibleReaderIntent.UpdateUseSerifFont -> {
+                viewModelScope.launch {
+                    userPreferencesRepository.updateTypographySettings(useSerifReadingFont = intent.useSerif)
+                }
+            }
+
+            is BibleReaderIntent.ResetReadingPreferences -> {
+                viewModelScope.launch {
+                    userPreferencesRepository.resetReadingPreferences()
+                    _effects.tryEmit(BibleReaderEffect.ShowMessage("Preferencias de lectura restablecidas"))
+                }
+            }
+
             is BibleReaderIntent.UpdateThemeMode -> {
                 viewModelScope.launch {
                     userPreferencesRepository.updateThemeMode(intent.themeMode)

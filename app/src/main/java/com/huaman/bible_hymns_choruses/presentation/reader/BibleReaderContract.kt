@@ -55,6 +55,8 @@ sealed interface BibleReaderIntent {
     data class UpdateFontSize(val sizeSp: Float) : BibleReaderIntent
     data class UpdateFontWeight(val weight: Int) : BibleReaderIntent
     data class UpdateFontGrade(val grade: Int) : BibleReaderIntent
+    data class UpdateUseSerifFont(val useSerif: Boolean) : BibleReaderIntent
+    data object ResetReadingPreferences : BibleReaderIntent
     data class UpdateThemeMode(val themeMode: ThemeMode) : BibleReaderIntent
 }
 

@@ -34,10 +34,24 @@ enum class ThemeMode {
 
 @Immutable
 enum class ActiveAppTab {
+    HOME,
     BIBLE,
     SONGS,
-    BOOKMARKS,
-    NOTES
+    BOOKMARKS;
+
+    companion object {
+        /**
+         * Mapeo retrocompatible desde DataStore.
+         * Valores antiguos como "NOTES" o desconocidos se resuelven de forma segura a [HOME].
+         */
+        fun fromStoredName(raw: String?): ActiveAppTab = when (raw) {
+            HOME.name -> HOME
+            BIBLE.name -> BIBLE
+            SONGS.name -> SONGS
+            BOOKMARKS.name -> BOOKMARKS
+            else -> HOME
+        }
+    }
 }
 
 @Immutable
@@ -45,15 +59,20 @@ data class UserPreferences(
     val selectedBibleVersionId: String = DEFAULT_BIBLE_VERSION_ID,
     val lastBookId: Int = 1,          // Génesis
     val lastChapter: Int = 1,         // Capítulo 1
-    val fontSizeSp: Float = 18f,      // 14f .. 28f
-    val fontWeight: Int = 400,        // Google Sans Flex Weight (400 Normal, 500 Medium, 600 SemiBold, 700 Bold)
-    val fontGrade: Int = 0,           // Google Sans Flex Grade (-50 .. 150)
+    val fontSizeSp: Float = DEFAULT_FONT_SIZE_SP,      // 14f .. 30f
+    val fontWeight: Int = DEFAULT_FONT_WEIGHT,         // Google Sans Flex Weight (400..700)
+    val fontGrade: Int = DEFAULT_FONT_GRADE,           // Google Sans Flex Grade (-50..150)
+    val useSerifReadingFont: Boolean = DEFAULT_USE_SERIF_FONT,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val lastActiveTab: ActiveAppTab = ActiveAppTab.BIBLE,
+    val lastActiveTab: ActiveAppTab = ActiveAppTab.HOME,
     val hasCompletedOnboarding: Boolean = false
 ) {
     companion object {
         const val DEFAULT_BIBLE_VERSION_ID = "RVR1960"
+        const val DEFAULT_FONT_SIZE_SP = 18f
+        const val DEFAULT_FONT_WEIGHT = 400
+        const val DEFAULT_FONT_GRADE = 0
+        const val DEFAULT_USE_SERIF_FONT = false
     }
 }
 
@@ -68,6 +87,7 @@ class UserPreferencesRepository @Inject constructor(
         val FONT_SIZE_SP = floatPreferencesKey("font_size_sp")
         val FONT_WEIGHT = intPreferencesKey("font_weight")
         val FONT_GRADE = intPreferencesKey("font_grade")
+        val USE_SERIF_READING_FONT = booleanPreferencesKey("use_serif_reading_font")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LAST_ACTIVE_TAB = stringPreferencesKey("last_active_tab")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
@@ -83,7 +103,7 @@ class UserPreferencesRepository @Inject constructor(
         }
         .map { prefs ->
             val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
-            val tabName = prefs[Keys.LAST_ACTIVE_TAB] ?: ActiveAppTab.BIBLE.name
+            val tabName = prefs[Keys.LAST_ACTIVE_TAB]
             val versionId = prefs[Keys.SELECTED_BIBLE_VERSION_ID]
                 ?.takeIf { it.isNotBlank() }
                 ?: UserPreferences.DEFAULT_BIBLE_VERSION_ID
@@ -92,11 +112,12 @@ class UserPreferencesRepository @Inject constructor(
                 selectedBibleVersionId = versionId,
                 lastBookId = (prefs[Keys.LAST_BOOK_ID] ?: 1).coerceIn(1, 66),
                 lastChapter = (prefs[Keys.LAST_CHAPTER] ?: 1).coerceAtLeast(1),
-                fontSizeSp = (prefs[Keys.FONT_SIZE_SP] ?: 18f).coerceIn(14f, 30f),
-                fontWeight = (prefs[Keys.FONT_WEIGHT] ?: 400).coerceIn(300, 700),
-                fontGrade = (prefs[Keys.FONT_GRADE] ?: 0).coerceIn(-50, 150),
+                fontSizeSp = (prefs[Keys.FONT_SIZE_SP] ?: UserPreferences.DEFAULT_FONT_SIZE_SP).coerceIn(14f, 30f),
+                fontWeight = (prefs[Keys.FONT_WEIGHT] ?: UserPreferences.DEFAULT_FONT_WEIGHT).coerceIn(300, 700),
+                fontGrade = (prefs[Keys.FONT_GRADE] ?: UserPreferences.DEFAULT_FONT_GRADE).coerceIn(-50, 150),
+                useSerifReadingFont = prefs[Keys.USE_SERIF_READING_FONT] ?: UserPreferences.DEFAULT_USE_SERIF_FONT,
                 themeMode = runCatching { ThemeMode.valueOf(themeName) }.getOrDefault(ThemeMode.SYSTEM),
-                lastActiveTab = runCatching { ActiveAppTab.valueOf(tabName) }.getOrDefault(ActiveAppTab.BIBLE),
+                lastActiveTab = ActiveAppTab.fromStoredName(tabName),
                 hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false
             )
         }
@@ -123,12 +144,27 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun updateTypographySettings(
         fontSizeSp: Float? = null,
         fontWeight: Int? = null,
-        fontGrade: Int? = null
+        fontGrade: Int? = null,
+        useSerifReadingFont: Boolean? = null
     ) {
         dataStore.edit { prefs ->
             fontSizeSp?.let { prefs[Keys.FONT_SIZE_SP] = it.coerceIn(14f, 30f) }
             fontWeight?.let { prefs[Keys.FONT_WEIGHT] = it.coerceIn(300, 700) }
             fontGrade?.let { prefs[Keys.FONT_GRADE] = it.coerceIn(-50, 150) }
+            useSerifReadingFont?.let { prefs[Keys.USE_SERIF_READING_FONT] = it }
+        }
+    }
+
+    /**
+     * Restablece únicamente las preferencias tipográficas de lectura (tamaño, grosor, grado y familia Serif)
+     * sin alterar versión bíblica, libro/capítulo actual, tema global ni datos del usuario.
+     */
+    suspend fun resetReadingPreferences() {
+        dataStore.edit { prefs ->
+            prefs[Keys.FONT_SIZE_SP] = UserPreferences.DEFAULT_FONT_SIZE_SP
+            prefs[Keys.FONT_WEIGHT] = UserPreferences.DEFAULT_FONT_WEIGHT
+            prefs[Keys.FONT_GRADE] = UserPreferences.DEFAULT_FONT_GRADE
+            prefs[Keys.USE_SERIF_READING_FONT] = UserPreferences.DEFAULT_USE_SERIF_FONT
         }
     }
 

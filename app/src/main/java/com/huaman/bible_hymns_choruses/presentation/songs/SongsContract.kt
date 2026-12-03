@@ -37,6 +37,7 @@ data class SongDetailUiState(
     val isLoading: Boolean = true,
     val song: SongDetail? = null,
     val isBookmarked: Boolean = false,
+    val isTypographySheetVisible: Boolean = false,
     val preferences: UserPreferences = UserPreferences()
 )
 
@@ -44,7 +45,11 @@ sealed interface SongDetailIntent {
     data class LoadSong(val songId: Int) : SongDetailIntent
     data object ToggleBookmark : SongDetailIntent
     data object CopyLyrics : SongDetailIntent
+    data class ToggleTypographySheet(val visible: Boolean) : SongDetailIntent
     data class UpdateFontSize(val sizeSp: Float) : SongDetailIntent
+    data class UpdateUseSerifFont(val useSerif: Boolean) : SongDetailIntent
+    data class UpdateThemeMode(val themeMode: com.huaman.bible_hymns_choruses.core.datastore.ThemeMode) : SongDetailIntent
+    data object ResetReadingPreferences : SongDetailIntent
 }
 
 sealed interface SongDetailEffect {

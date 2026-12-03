@@ -109,9 +109,32 @@ class SongDetailViewModel @Inject constructor(
                 _effects.tryEmit(SongDetailEffect.ShowMessage("Letra copiada"))
             }
 
+            is SongDetailIntent.ToggleTypographySheet -> {
+                _uiState.update { it.copy(isTypographySheetVisible = intent.visible) }
+            }
+
             is SongDetailIntent.UpdateFontSize -> {
                 viewModelScope.launch {
                     userPreferencesRepository.updateTypographySettings(fontSizeSp = intent.sizeSp)
+                }
+            }
+
+            is SongDetailIntent.UpdateUseSerifFont -> {
+                viewModelScope.launch {
+                    userPreferencesRepository.updateTypographySettings(useSerifReadingFont = intent.useSerif)
+                }
+            }
+
+            is SongDetailIntent.UpdateThemeMode -> {
+                viewModelScope.launch {
+                    userPreferencesRepository.updateThemeMode(intent.themeMode)
+                }
+            }
+
+            is SongDetailIntent.ResetReadingPreferences -> {
+                viewModelScope.launch {
+                    userPreferencesRepository.resetReadingPreferences()
+                    _effects.tryEmit(SongDetailEffect.ShowMessage("Preferencias de lectura restablecidas"))
                 }
             }
         }
