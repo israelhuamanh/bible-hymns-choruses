@@ -110,7 +110,7 @@ private fun HomeScreenContent(
                 start = AppSpacing.mobileHorizontalMargin,
                 end = AppSpacing.mobileHorizontalMargin,
                 top = AppSpacing.mediumSmall,
-                bottom = AppSpacing.xxLarge
+                bottom = AppSpacing.floatingTabBarClearance
             ),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.xLarge)
         ) {

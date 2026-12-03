@@ -222,7 +222,7 @@ fun SongsScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = AppSpacing.xxLarge)
+                    contentPadding = PaddingValues(bottom = AppSpacing.floatingTabBarClearance)
                 ) {
                     itemsIndexed(
                         items = uiState.displayedSongs,

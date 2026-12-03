@@ -3,10 +3,15 @@
 package com.huaman.bible_hymns_choruses.presentation.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,18 +58,25 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -312,6 +324,63 @@ fun MainScaffold(
         currentWindowAdaptiveInfo()
     )
     val useFloatingCompactBar = adaptiveLayoutType == NavigationSuiteType.NavigationBar
+    val bibleUiState by bibleViewModel.uiState.collectAsStateWithLifecycle()
+    val hasBibleSelection = bibleUiState.selectedVerseIds.isNotEmpty()
+    var isFloatingBarVisible by rememberSaveable { mutableStateOf(true) }
+    var scrollDeltaAccumulator by remember { mutableFloatStateOf(0f) }
+
+    val activeListState = when (activeTab) {
+        ActiveAppTab.HOME -> homeListState
+        ActiveAppTab.BIBLE -> bibleListState
+        ActiveAppTab.SONGS -> songsListState
+        ActiveAppTab.BOOKMARKS -> bookmarksListState
+    }
+
+    LaunchedEffect(activeTab) {
+        isFloatingBarVisible = true
+        scrollDeltaAccumulator = 0f
+    }
+
+    LaunchedEffect(activeTab, activeListState) {
+        snapshotFlow {
+            Triple(
+                activeListState.firstVisibleItemIndex,
+                activeListState.firstVisibleItemScrollOffset,
+                activeListState.canScrollForward
+            )
+        }.collect { (firstIdx, firstOffset, canScrollForward) ->
+            if ((firstIdx == 0 && firstOffset == 0) || !canScrollForward) {
+                isFloatingBarVisible = true
+                scrollDeltaAccumulator = 0f
+            }
+        }
+    }
+
+    val floatingBarNestedScroll = remember(useFloatingCompactBar) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (!useFloatingCompactBar) return Offset.Zero
+                val dy = available.y
+                if (dy == 0f) return Offset.Zero
+                if ((scrollDeltaAccumulator > 0f && dy < 0f) || (scrollDeltaAccumulator < 0f && dy > 0f)) {
+                    scrollDeltaAccumulator = 0f
+                }
+                scrollDeltaAccumulator += dy
+                if (scrollDeltaAccumulator < -28f) {
+                    isFloatingBarVisible = false
+                    scrollDeltaAccumulator = 0f
+                } else if (scrollDeltaAccumulator > 20f) {
+                    isFloatingBarVisible = true
+                    scrollDeltaAccumulator = 0f
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    val showFloatingBar = useFloatingCompactBar &&
+        isFloatingBarVisible &&
+        !(activeTab == ActiveAppTab.BIBLE && hasBibleSelection)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -319,7 +388,7 @@ fun MainScaffold(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = if (useFloatingCompactBar) 88.dp else 16.dp)
+                modifier = Modifier.padding(bottom = if (showFloatingBar) 88.dp else 16.dp)
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -387,7 +456,11 @@ fun MainScaffold(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface
                     ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(floatingBarNestedScroll)
+                        ) {
                             if (ActiveAppTab.HOME in visitedTabs) {
                                 KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.HOME) {
                                     HomeScreen(
@@ -489,13 +562,23 @@ fun MainScaffold(
                                 }
                             }
 
-                            if (useFloatingCompactBar) {
+                            AnimatedVisibility(
+                                visible = showFloatingBar,
+                                enter = fadeIn(animationSpec = tween(180)) +
+                                    slideInVertically(
+                                        animationSpec = tween(220, easing = FastOutSlowInEasing)
+                                    ) { it },
+                                exit = fadeOut(animationSpec = tween(150)) +
+                                    slideOutVertically(
+                                        animationSpec = tween(200, easing = FastOutSlowInEasing)
+                                    ) { it },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .zIndex(10f)
+                            ) {
                                 FloatingTabBar(
                                     activeTab = activeTab,
-                                    onSelectTab = selectTab,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .zIndex(10f)
+                                    onSelectTab = selectTab
                                 )
                             }
                         }
@@ -638,9 +721,9 @@ private fun FloatingTabBar(
 ) {
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
-        shadowElevation = 6.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.98f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 8.dp,
         tonalElevation = 2.dp,
         modifier = modifier
             .navigationBarsPadding()
@@ -657,11 +740,24 @@ private fun FloatingTabBar(
         ) {
             MainDestination.entries.forEach { destination ->
                 val isSelected = destination.tab == activeTab
-                val contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                val pillColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                    } else {
+                        Color.Transparent
+                    },
+                    animationSpec = tween(durationMillis = 180),
+                    label = "FloatingTabPillColor"
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = tween(durationMillis = 180),
+                    label = "FloatingTabTextColor"
+                )
 
                 Box(
                     modifier = Modifier
@@ -678,13 +774,11 @@ private fun FloatingTabBar(
                         .padding(vertical = 4.dp, horizontal = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isSelected) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                            modifier = Modifier.matchParentSize()
-                        ) {}
-                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = pillColor,
+                        modifier = Modifier.matchParentSize()
+                    ) {}
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,

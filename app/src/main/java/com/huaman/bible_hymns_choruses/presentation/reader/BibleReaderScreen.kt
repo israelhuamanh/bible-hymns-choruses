@@ -203,7 +203,7 @@ fun BibleReaderScreen(
                         start = AppSpacing.large,
                         end = AppSpacing.large,
                         top = AppSpacing.large,
-                        bottom = if (uiState.selectedVerseIds.isNotEmpty()) 112.dp else AppSpacing.xxLarge
+                        bottom = if (uiState.selectedVerseIds.isNotEmpty()) 128.dp else AppSpacing.floatingTabBarClearance
                     ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
                 ) {
@@ -312,6 +312,7 @@ fun BibleReaderScreen(
                 slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .padding(horizontal = AppSpacing.medium, vertical = AppSpacing.medium)
         ) {
             VerseSelectionActionBar(

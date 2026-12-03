@@ -22,6 +22,7 @@ object AppSpacing {
     val cardPadding = 16.dp
     val cardCompactPadding = 12.dp
     val maxReadingWidth = 640.dp
+    val floatingTabBarClearance = 104.dp
 
     // Ergonomía táctil y dimensiones de controles
     val minTouchTarget = 48.dp

@@ -321,7 +321,7 @@ fun BookmarksScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 120.dp)
+                    contentPadding = PaddingValues(bottom = AppSpacing.floatingTabBarClearance)
                 ) {
                     itemsIndexed(
                         items = uiState.filteredBookmarks,
