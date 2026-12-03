@@ -476,14 +476,23 @@ private fun BibleReaderTopHeader(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
                 ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = AppSpacing.mediumSmall),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.padding(
+                            start = AppSpacing.mediumSmall,
+                            end = AppSpacing.small
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = versionId,
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.ExpandMore,
+                            contentDescription = "Cambiar versión de la Biblia",
+                            modifier = Modifier.size(AppSpacing.secondaryIconSize)
                         )
                     }
                 }

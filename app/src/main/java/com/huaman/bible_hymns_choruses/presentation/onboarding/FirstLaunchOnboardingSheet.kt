@@ -2,12 +2,10 @@
 
 package com.huaman.bible_hymns_choruses.presentation.onboarding
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,12 +26,12 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -55,24 +53,24 @@ private data class RealAppFeature(
 private val REAL_APP_FEATURES = listOf(
     RealAppFeature(
         icon = Icons.AutoMirrored.Rounded.MenuBook,
-        title = "Biblia sin conexión (RVR1960, RVC y TLA)",
-        description = "Los 66 libros con subtítulos, cambio instantáneo de versión y lectura personalizable."
+        title = "Biblia sin conexión",
+        description = "Versiones RVR1960, RVC y TLA con lectura personalizable."
     ),
     RealAppFeature(
         icon = Icons.Rounded.LibraryMusic,
-        title = "Himnos y Coros «Melodías Celestiales»",
-        description = "222 himnos y 240 coros con filtro por tonalidad, búsqueda por número o letra y estrofas claras."
+        title = "Himnos y Coros",
+        description = "222 himnos y 240 coros con filtro por tonalidad y búsqueda."
     ),
     RealAppFeature(
         icon = Icons.Rounded.Search,
-        title = "Búsqueda universal, Guardados y Apuntes",
-        description = "Encuentra citas («Juan 3:16»), números («104») o palabras clave, guarda favoritos y toma apuntes."
+        title = "Búsqueda, Guardados y Apuntes",
+        description = "Encuentra citas o números al instante y guarda tus notas."
     )
 )
 
 /**
- * Brief, single-step first-run onboarding sheet aligned with the Papel Cálido & Índigo Sacro
- * design system, supporting vertical scrolling for large text scales and compact screens.
+ * Brief, single-step first-run onboarding sheet following Apple HIG (onboarding/sheets) and
+ * M3 Expressive containment guidelines: open rows without nested cards and a single primary CTA.
  */
 @Composable
 fun FirstLaunchOnboardingSheet(
@@ -105,7 +103,7 @@ fun FirstLaunchOnboardingSheet(
                     Image(
                         painter = painterResource(id = R.drawable.ic_app_logo),
                         contentDescription = "Logo Biblia, Himnos y Coros",
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier.size(52.dp)
                     )
 
                     Column(
@@ -125,54 +123,47 @@ fun FirstLaunchOnboardingSheet(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)) {
-                    REAL_APP_FEATURES.forEach { feature ->
-                        Surface(
-                            shape = AppShapes.card,
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        horizontal = AppSpacing.medium,
-                                        vertical = AppSpacing.mediumSmall
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium)
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = feature.icon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                )
 
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = feature.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = feature.description,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)) {
+                    REAL_APP_FEATURES.forEach { feature ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = feature.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = feature.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = feature.description,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -180,41 +171,23 @@ fun FirstLaunchOnboardingSheet(
 
                 Spacer(modifier = Modifier.height(AppSpacing.xSmall))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall),
-                    verticalAlignment = Alignment.CenterVertically
+                Button(
+                    onClick = onComplete,
+                    shape = AppShapes.button,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = AppSpacing.minTouchTarget)
                 ) {
-                    TextButton(
-                        onClick = onComplete,
-                        shape = AppShapes.button,
-                        contentPadding = PaddingValues(horizontal = AppSpacing.medium),
-                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
-                    ) {
-                        Text(
-                            text = "Omitir",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-
-                    Button(
-                        onClick = onComplete,
-                        shape = AppShapes.button,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = AppSpacing.minTouchTarget)
-                    ) {
-                        Text(
-                            text = "Comenzar",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Spacer(modifier = Modifier.width(AppSpacing.small))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(AppSpacing.secondaryIconSize)
-                        )
-                    }
+                    Text(
+                        text = "Comenzar",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Spacer(modifier = Modifier.width(AppSpacing.small))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                    )
                 }
             }
         }
