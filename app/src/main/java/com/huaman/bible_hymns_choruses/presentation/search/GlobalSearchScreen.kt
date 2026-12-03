@@ -2,48 +2,48 @@
 
 package com.huaman.bible_hymns_choruses.presentation.search
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -61,11 +61,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.huaman.bible_hymns_choruses.core.designsystem.components.EmptyStateView
+import com.huaman.bible_hymns_choruses.core.designsystem.components.SegmentedControl
+import com.huaman.bible_hymns_choruses.core.designsystem.components.SegmentedOption
+import com.huaman.bible_hymns_choruses.core.designsystem.components.UnifiedSearchBar
+import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppShapes
+import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppSpacing
 import com.huaman.bible_hymns_choruses.data.repository.SmartQueryRouter
 import com.huaman.bible_hymns_choruses.domain.model.DirectShortcut
 import com.huaman.bible_hymns_choruses.domain.model.SongSummary
 import com.huaman.bible_hymns_choruses.domain.model.SongType
 import com.huaman.bible_hymns_choruses.domain.model.VerseSearchMatch
+import java.text.Normalizer
 
 @Composable
 fun GlobalSearchScreen(
@@ -80,6 +87,12 @@ fun GlobalSearchScreen(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
+    val tabOptions = remember {
+        SearchTab.entries.map { tab ->
+            SegmentedOption(value = tab, label = tab.label)
+        }
+    }
+
     LaunchedEffect(initialQuery) {
         if (initialQuery.isNotBlank() && uiState.query.isBlank()) {
             viewModel.onIntent(SearchIntent.UpdateQuery(initialQuery))
@@ -93,220 +106,329 @@ fun GlobalSearchScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            // Top Search Bar Row
-            Row(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .fillMaxSize()
+                    .widthIn(max = AppSpacing.maxReadingWidth)
             ) {
-                FilledTonalIconButton(
-                    onClick = onNavigateBack,
-                    shapes = IconButtonDefaults.shapes(
-                        shape = IconButtonDefaults.smallRoundShape,
-                        pressedShape = IconButtonDefaults.smallPressedShape
-                    )
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
-                }
-
-                OutlinedTextField(
-                    value = uiState.query,
-                    onValueChange = { viewModel.onIntent(SearchIntent.UpdateQuery(it)) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester),
-                    placeholder = {
-                        Text("Cita (Juan 3:16), #104 o palabra clave...")
-                    },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (uiState.query.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.onIntent(SearchIntent.ClearQuery) }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Limpiar")
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                )
-            }
-
-            if (uiState.isSearching) {
-                LinearWavyProgressIndicator(
+                // Top Search Bar Row
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                )
-            }
-
-            // Tab Selector (Todo, Biblia RVR1960, Himnos, Coros)
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(SearchTab.entries, key = { it.name }) { tab ->
-                    val checked = uiState.selectedTab == tab
-                    val count = when (tab) {
-                        SearchTab.ALL -> uiState.result.bibleMatches.size + uiState.result.hymnMatches.size + uiState.result.chorusMatches.size
-                        SearchTab.BIBLE -> uiState.result.bibleMatches.size
-                        SearchTab.HYMNS -> uiState.result.hymnMatches.size
-                        SearchTab.CHORUSES -> uiState.result.chorusMatches.size
-                    }
-                    ToggleButton(
-                        checked = checked,
-                        onCheckedChange = { viewModel.onIntent(SearchIntent.SelectTab(tab)) },
-                        shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
+                        .padding(
+                            start = AppSpacing.small,
+                            end = AppSpacing.mobileHorizontalMargin,
+                            top = AppSpacing.mediumSmall,
+                            bottom = AppSpacing.small
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
+                ) {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier.size(AppSpacing.minTouchTarget)
                     ) {
-                        Text(
-                            text = if (uiState.query.isNotBlank() && count > 0) "${tab.label} ($count)" else tab.label,
-                            style = if (checked) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Volver"
                         )
                     }
-                }
-            }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Quick suggestion chips when query is empty
-                if (uiState.query.isBlank()) {
-                    item(key = "suggestions_header") {
-                        Text(
-                            text = "Búsquedas sugeridas",
-                            style = MaterialTheme.typography.titleMediumEmphasized,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    UnifiedSearchBar(
+                        query = uiState.query,
+                        onQueryChange = { viewModel.onIntent(SearchIntent.UpdateQuery(it)) },
+                        placeholder = "Cita (Juan 3:16), #104 o palabra...",
+                        onSearch = { keyboardController?.hide() },
+                        focusRequester = focusRequester,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Scope Selector (Todo, Biblia, Himnos, Coros)
+                SegmentedControl(
+                    options = tabOptions,
+                    selectedValue = uiState.selectedTab,
+                    onSelect = { viewModel.onIntent(SearchIntent.SelectTab(it)) },
+                    modifier = Modifier.padding(
+                        horizontal = AppSpacing.mobileHorizontalMargin,
+                        vertical = AppSpacing.small
+                    )
+                )
+
+                if (uiState.isSearching) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                } else {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+                }
+
+                val showBible = uiState.selectedTab == SearchTab.ALL || uiState.selectedTab == SearchTab.BIBLE
+                val showHymns = uiState.selectedTab == SearchTab.ALL || uiState.selectedTab == SearchTab.HYMNS
+                val showChoruses = uiState.selectedTab == SearchTab.ALL || uiState.selectedTab == SearchTab.CHORUSES
+                val hasVisibleTabMatches =
+                    (showBible && uiState.result.bibleMatches.isNotEmpty()) ||
+                        (showHymns && uiState.result.hymnMatches.isNotEmpty()) ||
+                        (showChoruses && uiState.result.chorusMatches.isNotEmpty())
+                val otherCategoriesCount =
+                    (if (!showBible) uiState.result.bibleMatches.size else 0) +
+                        (if (!showHymns) uiState.result.hymnMatches.size else 0) +
+                        (if (!showChoruses) uiState.result.chorusMatches.size else 0)
+                val hasVisibleResults = uiState.result.shortcuts.isNotEmpty() || hasVisibleTabMatches
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = AppSpacing.xxLarge)
+                ) {
+                    // Quick suggestion chips + initial state when query is empty
+                    if (uiState.query.isBlank()) {
+                        item(key = "suggestions_section") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = AppSpacing.mobileHorizontalMargin,
+                                        vertical = AppSpacing.medium
+                                    ),
+                                verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
+                            ) {
+                                Text(
+                                    text = "Búsquedas sugeridas",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.small)) {
+                                    items(uiState.recentQueries, key = { it }) { suggestion ->
+                                        SuggestionChip(
+                                            onClick = { viewModel.onIntent(SearchIntent.UpdateQuery(suggestion)) },
+                                            label = {
+                                                Text(
+                                                    text = suggestion,
+                                                    style = MaterialTheme.typography.labelLarge
+                                                )
+                                            },
+                                            shape = AppShapes.chip,
+                                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                                labelColor = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "initial_empty_state") {
+                            EmptyStateView(
+                                icon = Icons.Rounded.Search,
+                                title = "Busca en la Biblia, himnos y coros",
+                                description = "Escribe una cita bíblica (Juan 3:16), un número (#104) o cualquier palabra clave sin conexión."
+                            )
+                        }
+                    } else if (!uiState.isSearching && !hasVisibleResults) {
+                        item(key = "no_results_empty_state") {
+                            val trimmedQuery = uiState.query.trim()
+                            val hasOtherResults = uiState.selectedTab != SearchTab.ALL && otherCategoriesCount > 0
+                            EmptyStateView(
+                                icon = Icons.Rounded.SearchOff,
+                                title = if (hasOtherResults) {
+                                    "Sin resultados en ${uiState.selectedTab.label}"
+                                } else {
+                                    "Sin resultados para \"$trimmedQuery\""
+                                },
+                                description = if (hasOtherResults) {
+                                    "Hay $otherCategoriesCount coincidencia(s) en otras categorías para \"$trimmedQuery\"."
+                                } else {
+                                    "Revisa la ortografía o prueba con una cita bíblica, un número de canto o una palabra clave distinta."
+                                },
+                                actionLabel = if (hasOtherResults) "Ver en Todo" else "Limpiar búsqueda",
+                                onActionClick = {
+                                    if (hasOtherResults) {
+                                        viewModel.onIntent(SearchIntent.SelectTab(SearchTab.ALL))
+                                    } else {
+                                        viewModel.onIntent(SearchIntent.ClearQuery)
+                                    }
+                                }
+                            )
+                        }
                     }
-                    item(key = "suggestions_chips") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(uiState.recentQueries, key = { it }) { suggestion ->
-                                SuggestionChip(
-                                    onClick = { viewModel.onIntent(SearchIntent.UpdateQuery(suggestion)) },
-                                    label = { Text(suggestion) },
-                                    shape = CircleShape
+
+                    // 1. Direct Shortcuts FIRST (Bible Reference or Song #)
+                    if (uiState.result.shortcuts.isNotEmpty()) {
+                        item(key = "shortcuts_header") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = AppSpacing.mobileHorizontalMargin,
+                                        end = AppSpacing.mobileHorizontalMargin,
+                                        top = AppSpacing.medium,
+                                        bottom = AppSpacing.small
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Acceso directo",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+
+                        items(
+                            items = uiState.result.shortcuts,
+                            key = { sc ->
+                                when (sc) {
+                                    is DirectShortcut.BiblePassage -> "sc_bible_${sc.bookId}_${sc.chapter}_${sc.startVerse}"
+                                    is DirectShortcut.SongMatch -> "sc_song_${sc.song.id}"
+                                }
+                            }
+                        ) { shortcut ->
+                            DirectShortcutCard(
+                                shortcut = shortcut,
+                                onOpenBiblePassage = onOpenBiblePassage,
+                                onOpenSongDetail = onOpenSongDetail,
+                                modifier = Modifier.padding(
+                                    horizontal = AppSpacing.mobileHorizontalMargin,
+                                    vertical = AppSpacing.xSmall
+                                )
+                            )
+                        }
+                    }
+
+                    // 2. Tabbed FTS4 Results with Highlighted Terms
+                    if (showBible && uiState.result.bibleMatches.isNotEmpty()) {
+                        item(key = "header_bible") {
+                            SearchSectionHeader(
+                                title = "Biblia ${uiState.activeVersionId}",
+                                count = uiState.result.bibleMatches.size
+                            )
+                        }
+                        itemsIndexed(
+                            items = uiState.result.bibleMatches,
+                            key = { _, item -> "v_${item.id}" }
+                        ) { index, match ->
+                            BibleSearchResultRow(
+                                match = match,
+                                query = uiState.query,
+                                onClick = { onOpenBiblePassage(match.bookId, match.chapter, match.verse) }
+                            )
+                            if (index < uiState.result.bibleMatches.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = AppSpacing.mobileHorizontalMargin),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                )
+                            }
+                        }
+                    }
+
+                    if (showHymns && uiState.result.hymnMatches.isNotEmpty()) {
+                        item(key = "header_hymns") {
+                            SearchSectionHeader(
+                                title = "Himnos",
+                                count = uiState.result.hymnMatches.size
+                            )
+                        }
+                        itemsIndexed(
+                            items = uiState.result.hymnMatches,
+                            key = { _, song -> "h_${song.id}" }
+                        ) { index, song ->
+                            SongSearchResultRow(
+                                song = song,
+                                query = uiState.query,
+                                onClick = { onOpenSongDetail(song.id) }
+                            )
+                            if (index < uiState.result.hymnMatches.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = AppSpacing.mobileHorizontalMargin),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                )
+                            }
+                        }
+                    }
+
+                    if (showChoruses && uiState.result.chorusMatches.isNotEmpty()) {
+                        item(key = "header_choruses") {
+                            SearchSectionHeader(
+                                title = "Coros",
+                                count = uiState.result.chorusMatches.size
+                            )
+                        }
+                        itemsIndexed(
+                            items = uiState.result.chorusMatches,
+                            key = { _, song -> "c_${song.id}" }
+                        ) { index, song ->
+                            SongSearchResultRow(
+                                song = song,
+                                query = uiState.query,
+                                onClick = { onOpenSongDetail(song.id) }
+                            )
+                            if (index < uiState.result.chorusMatches.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = AppSpacing.mobileHorizontalMargin),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                                 )
                             }
                         }
                     }
                 }
-
-                // 1. Direct Shortcut Cards FIRST (Bible Reference or Song #)
-                if (uiState.result.shortcuts.isNotEmpty()) {
-                    item(key = "shortcuts_header") {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Bolt,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Acceso Directo",
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    items(
-                        items = uiState.result.shortcuts,
-                        key = { sc ->
-                            when (sc) {
-                                is DirectShortcut.BiblePassage -> "sc_bible_${sc.bookId}_${sc.chapter}_${sc.startVerse}"
-                                is DirectShortcut.SongMatch -> "sc_song_${sc.song.id}"
-                            }
-                        }
-                    ) { shortcut ->
-                        DirectShortcutCard(
-                            shortcut = shortcut,
-                            onOpenBiblePassage = onOpenBiblePassage,
-                            onOpenSongDetail = onOpenSongDetail
-                        )
-                    }
-                }
-
-                // 2. Tabbed FTS4 Results with Highlighted Terms
-                val showBible = uiState.selectedTab == SearchTab.ALL || uiState.selectedTab == SearchTab.BIBLE
-                val showHymns = uiState.selectedTab == SearchTab.ALL || uiState.selectedTab == SearchTab.HYMNS
-                val showChoruses = uiState.selectedTab == SearchTab.ALL || uiState.selectedTab == SearchTab.CHORUSES
-
-                if (showBible && uiState.result.bibleMatches.isNotEmpty()) {
-                    item(key = "header_bible") {
-                        Text(
-                            text = "Biblia ${uiState.activeVersionId} (${uiState.result.bibleMatches.size})",
-                            style = MaterialTheme.typography.titleMediumEmphasized
-                        )
-                    }
-                    items(
-                        items = uiState.result.bibleMatches,
-                        key = { "v_${it.id}" }
-                    ) { match ->
-                        BibleSearchResultCard(
-                            match = match,
-                            query = uiState.query,
-                            onClick = { onOpenBiblePassage(match.bookId, match.chapter, match.verse) }
-                        )
-                    }
-                }
-
-                if (showHymns && uiState.result.hymnMatches.isNotEmpty()) {
-                    item(key = "header_hymns") {
-                        Text(
-                            text = "Himnos (${uiState.result.hymnMatches.size})",
-                            style = MaterialTheme.typography.titleMediumEmphasized
-                        )
-                    }
-                    items(
-                        items = uiState.result.hymnMatches,
-                        key = { "h_${it.id}" }
-                    ) { song ->
-                        SongSearchResultCard(
-                            song = song,
-                            query = uiState.query,
-                            onClick = { onOpenSongDetail(song.id) }
-                        )
-                    }
-                }
-
-                if (showChoruses && uiState.result.chorusMatches.isNotEmpty()) {
-                    item(key = "header_choruses") {
-                        Text(
-                            text = "Coros (${uiState.result.chorusMatches.size})",
-                            style = MaterialTheme.typography.titleMediumEmphasized
-                        )
-                    }
-                    items(
-                        items = uiState.result.chorusMatches,
-                        key = { "c_${it.id}" }
-                    ) { song ->
-                        SongSearchResultCard(
-                            song = song,
-                            query = uiState.query,
-                            onClick = { onOpenSongDetail(song.id) }
-                        )
-                    }
-                }
             }
         }
+    }
+}
+
+@Composable
+private fun SearchSectionHeader(
+    title: String,
+    count: Int
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = AppSpacing.mobileHorizontalMargin,
+                end = AppSpacing.mobileHorizontalMargin,
+                top = AppSpacing.large,
+                bottom = AppSpacing.small
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "$title · $count",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -314,60 +436,78 @@ fun GlobalSearchScreen(
 private fun DirectShortcutCard(
     shortcut: DirectShortcut,
     onOpenBiblePassage: (Int, Int, Int?) -> Unit,
-    onOpenSongDetail: (Int) -> Unit
+    onOpenSongDetail: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     when (shortcut) {
         is DirectShortcut.BiblePassage -> {
-            Card(
+            Surface(
                 onClick = { onOpenBiblePassage(shortcut.bookId, shortcut.chapter, shortcut.startVerse) },
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier.fillMaxWidth()
+                shape = AppShapes.card,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                modifier = modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(AppSpacing.medium),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null)
-                    Column(modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         val refLabel = if (shortcut.startVerse != null) {
                             "${shortcut.bookName} ${shortcut.chapter}:${shortcut.startVerse}"
                         } else {
                             "${shortcut.bookName} ${shortcut.chapter}"
                         }
-                        Text(text = refLabel, style = MaterialTheme.typography.titleMediumEmphasized)
+                        Text(
+                            text = refLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         if (shortcut.previewText.isNotBlank()) {
                             Text(
                                 text = shortcut.previewText,
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
 
         is DirectShortcut.SongMatch -> {
             val song = shortcut.song
-            Card(
+            Surface(
                 onClick = { onOpenSongDetail(song.id) },
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
-                modifier = Modifier.fillMaxWidth()
+                shape = AppShapes.card,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(AppSpacing.medium),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
                 ) {
                     Icon(
                         imageVector = if (song.type == SongType.HYMN) {
@@ -375,113 +515,34 @@ private fun DirectShortcutCard(
                         } else {
                             Icons.Rounded.Lyrics
                         },
-                        contentDescription = null
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
                     )
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
-                            text = "${song.type.label.dropLast(1)} #${song.number} · ${song.title}",
-                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            text = "${songTypeSingular(song.type)} #${song.number} · ${song.title}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (!song.tonality.isNullOrBlank()) {
                             Text(
                                 text = song.tonality,
-                                style = MaterialTheme.typography.labelMedium
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.tertiary
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BibleSearchResultCard(
-    match: VerseSearchMatch,
-    query: String,
-    onClick: () -> Unit
-) {
-    val highlightColor = MaterialTheme.colorScheme.primaryContainer
-    val highlightTextColor = MaterialTheme.colorScheme.onPrimaryContainer
-
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ) {
-                val verseDisplay = match.verseLabel.ifEmpty { match.verse.toString() }
-                Text(
-                    text = "${match.bookName} ${match.chapter}:$verseDisplay",
-                    style = MaterialTheme.typography.labelMediumEmphasized,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-            Text(
-                text = highlightTerms(match.text, query, highlightColor, highlightTextColor),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun SongSearchResultCard(
-    song: SongSummary,
-    query: String,
-    onClick: () -> Unit
-) {
-    val highlightColor = MaterialTheme.colorScheme.primaryContainer
-    val highlightTextColor = MaterialTheme.colorScheme.onPrimaryContainer
-
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-            ) {
-                Text(
-                    text = "#${song.number}",
-                    style = MaterialTheme.typography.labelLargeEmphasized,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = highlightTerms(song.title, query, highlightColor, highlightTextColor),
-                    style = MaterialTheme.typography.titleSmallEmphasized,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!song.tonality.isNullOrBlank()) {
-                    Text(
-                        text = song.tonality,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -489,18 +550,136 @@ private fun SongSearchResultCard(
     }
 }
 
+@Composable
+private fun BibleSearchResultRow(
+    match: VerseSearchMatch,
+    query: String,
+    onClick: () -> Unit
+) {
+    val highlightColor = MaterialTheme.colorScheme.primary
+    val verseDisplay = match.verseLabel.ifEmpty { match.verse.toString() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = AppSpacing.mobileHorizontalMargin,
+                vertical = AppSpacing.mediumSmall
+            ),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
+    ) {
+        Text(
+            text = "${match.bookName} ${match.chapter}:$verseDisplay",
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = highlightTerms(match.text, query, highlightColor),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun SongSearchResultRow(
+    song: SongSummary,
+    query: String,
+    onClick: () -> Unit
+) {
+    val highlightColor = MaterialTheme.colorScheme.primary
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = AppSpacing.mobileHorizontalMargin,
+                vertical = AppSpacing.mediumSmall
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
+    ) {
+        Text(
+            text = "#${song.number}",
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.widthIn(min = 44.dp)
+        )
+
+        Text(
+            text = highlightTerms(song.title, query, highlightColor),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+
+        if (!song.tonality.isNullOrBlank()) {
+            Surface(
+                shape = AppShapes.chip,
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+            ) {
+                Text(
+                    text = song.tonality,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = AppSpacing.small, vertical = 3.dp)
+                )
+            }
+        }
+    }
+}
+
+private fun songTypeSingular(type: SongType): String = when (type) {
+    SongType.HYMN -> "Himno"
+    SongType.CHORUS -> "Coro"
+}
+
+/**
+ * Highlights query tokens in [text] using clean typographic emphasis (SemiBold + primary color),
+ * mapping normalized character offsets safely back to original [text] indices.
+ */
 private fun highlightTerms(
     text: String,
     rawQuery: String,
-    bgColor: androidx.compose.ui.graphics.Color,
-    fgColor: androidx.compose.ui.graphics.Color
+    highlightColor: Color
 ): AnnotatedString {
     val tokens = SmartQueryRouter.normalizeText(rawQuery)
         .split(" ")
         .filter { it.length >= 2 }
-    if (tokens.isEmpty()) return AnnotatedString(text)
+    if (tokens.isEmpty() || text.isEmpty()) return AnnotatedString(text)
 
-    val normText = SmartQueryRouter.normalizeText(text)
+    // Build normalized text alongside a map from normalized char index -> original text index
+    val normalizedBuilder = StringBuilder(text.length)
+    val indexMap = IntArray(text.length * 2)
+    var normLen = 0
+
+    for (origIdx in text.indices) {
+        val decomposed = Normalizer.normalize(text[origIdx].toString(), Normalizer.Form.NFD)
+        for (c in decomposed) {
+            if (Character.getType(c) == Character.NON_SPACING_MARK.toInt()) continue
+            val lower = c.lowercaseChar()
+            if (lower.isLetterOrDigit() || lower == ' ') {
+                if (normLen < indexMap.size) {
+                    normalizedBuilder.append(lower)
+                    indexMap[normLen] = origIdx
+                    normLen++
+                }
+            }
+        }
+    }
+
+    val normText = normalizedBuilder.toString()
+    if (normText.isEmpty()) return AnnotatedString(text)
+
     return buildAnnotatedString {
         append(text)
         tokens.forEach { token ->
@@ -508,16 +687,17 @@ private fun highlightTerms(
             while (startIdx < normText.length) {
                 val found = normText.indexOf(token, startIdx)
                 if (found < 0) break
-                val end = (found + token.length).coerceAtMost(text.length)
-                if (found < end) {
+                val matchLastNormIdx = (found + token.length - 1).coerceAtMost(normLen - 1)
+                val origStart = indexMap[found].coerceIn(0, text.length)
+                val origEnd = (indexMap[matchLastNormIdx] + 1).coerceIn(origStart, text.length)
+                if (origStart < origEnd) {
                     addStyle(
                         SpanStyle(
-                            background = bgColor,
-                            color = fgColor,
-                            fontWeight = FontWeight.Bold
+                            color = highlightColor,
+                            fontWeight = FontWeight.SemiBold
                         ),
-                        start = found,
-                        end = end
+                        start = origStart,
+                        end = origEnd
                     )
                 }
                 startIdx = found + token.length

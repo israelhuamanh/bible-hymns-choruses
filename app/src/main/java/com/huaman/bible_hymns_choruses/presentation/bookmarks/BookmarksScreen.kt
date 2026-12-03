@@ -2,26 +2,35 @@
 
 package com.huaman.bible_hymns_choruses.presentation.bookmarks
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,20 +42,20 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -54,8 +63,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -67,11 +74,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.huaman.bible_hymns_choruses.core.designsystem.components.EmptyStateView
+import com.huaman.bible_hymns_choruses.core.designsystem.components.SectionTopBar
+import com.huaman.bible_hymns_choruses.core.designsystem.components.SegmentedControl
+import com.huaman.bible_hymns_choruses.core.designsystem.components.SegmentedOption
+import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppShapes
+import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppSpacing
 import com.huaman.bible_hymns_choruses.core.util.formatShortSpanishDate
 import com.huaman.bible_hymns_choruses.core.util.sharePlainText
 import com.huaman.bible_hymns_choruses.core.util.spanishMonthAbbrev
@@ -85,12 +100,19 @@ fun BookmarksScreen(
     onOpenBiblePassage: (bookId: Int, chapter: Int, verse: Int) -> Unit,
     onShowSnackbar: (String) -> Unit,
     onShowUndoSnackbar: (message: String, onUndo: () -> Unit) -> Unit,
+    onOpenSearch: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    listState: LazyListState = rememberLazyListState(),
     viewModel: BookmarksViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    val filterOptions = remember {
+        BookmarkFilter.entries.map { filter ->
+            SegmentedOption(value = filter, label = filter.label)
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
@@ -109,186 +131,220 @@ fun BookmarksScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
+            .statusBarsPadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .fillMaxSize()
+                .widthIn(max = AppSpacing.maxReadingWidth)
         ) {
-            Text(
-                text = "Guardados",
-                style = MaterialTheme.typography.headlineMediumEmphasized,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppSpacing.mobileHorizontalMargin, vertical = AppSpacing.mediumSmall),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
+            ) {
+                SectionTopBar(
+                    title = "Guardados",
+                    onSearchClick = onOpenSearch
+                )
 
-            // Category Filter Row (Todos / Versículos / Himnos / Coros)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(BookmarkFilter.entries, key = { it.name }) { filter ->
-                    val checked = uiState.selectedFilter == filter
-                    ToggleButton(
-                        checked = checked,
-                        onCheckedChange = { viewModel.onIntent(BookmarksIntent.SelectFilter(filter)) },
-                        shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
+                // Category Filter (Todos / Versículos / Himnos / Coros)
+                SegmentedControl(
+                    options = filterOptions,
+                    selectedValue = uiState.selectedFilter,
+                    onSelect = { viewModel.onIntent(BookmarksIntent.SelectFilter(it)) }
+                )
+
+                // Date Sort Order + Year & Month Filter Row
+                if (uiState.allBookmarks.isNotEmpty()) {
+                    val chipColors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    val chipBorder = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = false,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                    )
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = filter.label,
-                            style = if (checked) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-            }
-
-            // Date Sort Order + Year & Month Filter Row
-            if (uiState.allBookmarks.isNotEmpty()) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    item(key = "sort_order_chip") {
-                        FilterChip(
-                            selected = true,
-                            onClick = { viewModel.onIntent(BookmarksIntent.ToggleSortOrder) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.SwapVert,
-                                    contentDescription = "Ordenar por fecha",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = uiState.sortOrder.label,
-                                    style = MaterialTheme.typography.labelLargeEmphasized
-                                )
-                            },
-                            shape = CircleShape
-                        )
-                    }
-
-                    if (uiState.availableYears.isNotEmpty()) {
-                        item(key = "year_all") {
-                            val selected = uiState.selectedYear == null
+                        item(key = "sort_order_chip") {
                             FilterChip(
-                                selected = selected,
-                                onClick = { viewModel.onIntent(BookmarksIntent.SelectYear(null)) },
+                                selected = true,
+                                onClick = { viewModel.onIntent(BookmarksIntent.ToggleSortOrder) },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Rounded.CalendarMonth,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
+                                        imageVector = Icons.Rounded.SwapVert,
+                                        contentDescription = "Ordenar por fecha",
+                                        modifier = Modifier.size(AppSpacing.secondaryIconSize)
                                     )
                                 },
                                 label = {
                                     Text(
-                                        text = "Todos los años",
-                                        style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge
+                                        text = uiState.sortOrder.label,
+                                        style = MaterialTheme.typography.labelLarge
                                     )
                                 },
-                                shape = CircleShape
+                                shape = AppShapes.chip,
+                                colors = chipColors,
+                                border = chipBorder
                             )
                         }
 
-                        items(uiState.availableYears, key = { "year_$it" }) { year ->
-                            val selected = uiState.selectedYear == year
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    viewModel.onIntent(
-                                        BookmarksIntent.SelectYear(if (selected) null else year)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = year.toString(),
-                                        style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge
-                                    )
-                                },
-                                shape = CircleShape
-                            )
-                        }
-                    }
+                        if (uiState.availableYears.isNotEmpty()) {
+                            item(key = "year_all") {
+                                val selected = uiState.selectedYear == null
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.onIntent(BookmarksIntent.SelectYear(null)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CalendarMonth,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "Todos los años",
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    },
+                                    shape = AppShapes.chip,
+                                    colors = chipColors,
+                                    border = chipBorder
+                                )
+                            }
 
-                    if (uiState.availableMonths.size > 1 || uiState.selectedMonth != null) {
-                        items(uiState.availableMonths, key = { "month_$it" }) { month ->
-                            val selected = uiState.selectedMonth == month
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    viewModel.onIntent(
-                                        BookmarksIntent.SelectMonth(if (selected) null else month)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = spanishMonthAbbrev(month),
-                                        style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge
-                                    )
-                                },
-                                shape = CircleShape
-                            )
+                            items(uiState.availableYears, key = { "year_$it" }) { year ->
+                                val selected = uiState.selectedYear == year
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        viewModel.onIntent(
+                                            BookmarksIntent.SelectYear(if (selected) null else year)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = year.toString(),
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    },
+                                    shape = AppShapes.chip,
+                                    colors = chipColors,
+                                    border = chipBorder
+                                )
+                            }
+                        }
+
+                        if (uiState.availableMonths.size > 1 || uiState.selectedMonth != null) {
+                            items(uiState.availableMonths, key = { "month_$it" }) { month ->
+                                val selected = uiState.selectedMonth == month
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        viewModel.onIntent(
+                                            BookmarksIntent.SelectMonth(if (selected) null else month)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = spanishMonthAbbrev(month),
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    },
+                                    shape = AppShapes.chip,
+                                    colors = chipColors,
+                                    border = chipBorder
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        if (uiState.filteredBookmarks.isEmpty() && !uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+
+            if (uiState.filteredBookmarks.isEmpty() && !uiState.isLoading) {
+                val hasActiveFilters = uiState.allBookmarks.isNotEmpty()
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.BookmarkBorder,
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "No hay elementos guardados en este filtro",
-                        style = MaterialTheme.typography.titleMediumEmphasized
-                    )
-                    Text(
-                        text = "Toca cualquier versículo, himno o coro para guardarlo aquí sin conexión.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    EmptyStateView(
+                        icon = Icons.Rounded.BookmarkBorder,
+                        title = if (hasActiveFilters) {
+                            "No hay guardados en este filtro"
+                        } else {
+                            "Aún no tienes guardados"
+                        },
+                        description = if (hasActiveFilters) {
+                            "Prueba con otra categoría o limpia los filtros de fecha."
+                        } else {
+                            "Toca cualquier versículo, himno o coro para guardarlo aquí y consultarlo sin conexión."
+                        },
+                        actionLabel = if (hasActiveFilters) "Mostrar todos" else null,
+                        onActionClick = if (hasActiveFilters) {
+                            {
+                                viewModel.onIntent(BookmarksIntent.SelectFilter(BookmarkFilter.ALL))
+                                viewModel.onIntent(BookmarksIntent.SelectYear(null))
+                                viewModel.onIntent(BookmarksIntent.SelectMonth(null))
+                            }
+                        } else {
+                            null
+                        }
                     )
                 }
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 128.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(
-                    items = uiState.filteredBookmarks,
-                    key = { it.id }
-                ) { item ->
-                    BookmarkCard(
-                        item = item,
-                        onClick = { onOpenBookmarkDetail(item.id, false) },
-                        onEdit = { onOpenBookmarkDetail(item.id, true) },
-                        onShare = {
-                            sharePlainText(
-                                context = context,
-                                text = buildBookmarkShareText(item),
-                                chooserTitle = "Compartir guardado"
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 120.dp)
+                ) {
+                    itemsIndexed(
+                        items = uiState.filteredBookmarks,
+                        key = { _, item -> item.id }
+                    ) { index, item ->
+                        BookmarkEditorialRow(
+                            item = item,
+                            onClick = { onOpenBookmarkDetail(item.id, false) },
+                            onEdit = { onOpenBookmarkDetail(item.id, true) },
+                            onShare = {
+                                sharePlainText(
+                                    context = context,
+                                    text = buildBookmarkShareText(item),
+                                    chooserTitle = "Compartir guardado"
+                                )
+                            },
+                            onDelete = { viewModel.onIntent(BookmarksIntent.DeleteBookmark(item.id)) }
+                        )
+                        if (index < uiState.filteredBookmarks.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = AppSpacing.mobileHorizontalMargin),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                             )
-                        },
-                        onDelete = { viewModel.onIntent(BookmarksIntent.DeleteBookmark(item.id)) }
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -296,97 +352,139 @@ fun BookmarksScreen(
 }
 
 @Composable
-private fun BookmarkCard(
+private fun BookmarkEditorialRow(
     item: BookmarkItem,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    // From M3 (references/tokens.md & SKILL.md):
-    // Outer card radius = 20.dp, padding = 16.dp -> inner note box uses 12.dp corner step.
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
-        modifier = Modifier.fillMaxWidth()
+    var menuExpanded by remember { mutableStateOf(false) }
+    val accentColor = if (item.itemType == BookmarkType.VERSE) {
+        MaterialTheme.colorScheme.tertiary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(
+                start = AppSpacing.mobileHorizontalMargin,
+                end = AppSpacing.small,
+                top = AppSpacing.mediumSmall,
+                bottom = AppSpacing.mediumSmall
+            )
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
     ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .padding(vertical = 2.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(accentColor)
+        )
+
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .weight(1f)
+                .padding(end = AppSpacing.xSmall),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Category capsule + Date capsule ("25dic 2025")
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        Text(
-                            text = item.itemType.label,
-                            style = MaterialTheme.typography.labelSmallEmphasized,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ) {
-                        Text(
-                            text = formatShortSpanishDate(item.createdAt),
-                            style = MaterialTheme.typography.labelSmallEmphasized,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
+                    Text(
+                        text = item.itemType.label,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = accentColor
+                    )
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = formatShortSpanishDate(item.createdAt),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
-                // Edit, Share, and Delete action buttons
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                Box {
                     IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier.size(36.dp)
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(AppSpacing.minTouchTarget)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Editar nota personal",
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "Más opciones para ${item.titlePreview}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    IconButton(
-                        onClick = onShare,
-                        modifier = Modifier.size(36.dp)
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = "Compartir guardado",
-                            modifier = Modifier.size(19.dp)
+                        DropdownMenuItem(
+                            text = { Text("Editar nota") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            }
                         )
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "Eliminar guardado",
-                            modifier = Modifier.size(20.dp)
+                        DropdownMenuItem(
+                            text = { Text("Compartir") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onShare()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Eliminar",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            }
                         )
                     }
                 }
@@ -394,7 +492,8 @@ private fun BookmarkCard(
 
             Text(
                 text = item.titlePreview,
-                style = MaterialTheme.typography.titleMediumEmphasized,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -409,26 +508,29 @@ private fun BookmarkCard(
 
             if (!item.note.isNullOrBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = AppShapes.chip,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp)
+                        .padding(top = AppSpacing.xSmall)
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(
+                            horizontal = AppSpacing.mediumSmall,
+                            vertical = AppSpacing.small
+                        ),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = "Nota personal",
-                            style = MaterialTheme.typography.labelSmallEmphasized,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Text(
                             text = item.note,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -489,88 +591,78 @@ fun BookmarkDetailScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = item?.titlePreview ?: "Detalle de guardado",
-                        style = MaterialTheme.typography.titleMediumEmphasized,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    FilledTonalIconButton(
-                        onClick = onNavigateBack,
-                        shapes = IconButtonDefaults.shapes(
-                            shape = IconButtonDefaults.smallRoundShape,
-                            pressedShape = IconButtonDefaults.smallPressedShape
-                        ),
-                        modifier = Modifier.padding(start = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Volver"
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = item?.titlePreview ?: "Detalle de guardado",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    }
-                },
-                actions = {
-                    if (item != null) {
-                        FilledTonalIconButton(
-                            onClick = { isEditingNote = !isEditingNote },
-                            shapes = IconButtonDefaults.shapes(
-                                shape = IconButtonDefaults.smallRoundShape,
-                                pressedShape = IconButtonDefaults.smallPressedShape
-                            )
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.size(AppSpacing.minTouchTarget)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Editar nota personal"
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Volver"
                             )
                         }
-                        Spacer(Modifier.width(4.dp))
-                        FilledTonalIconButton(
-                            onClick = {
-                                sharePlainText(
-                                    context = context,
-                                    text = buildBookmarkShareText(item),
-                                    chooserTitle = "Compartir guardado"
+                    },
+                    actions = {
+                        if (item != null) {
+                            IconButton(
+                                onClick = { isEditingNote = !isEditingNote },
+                                modifier = Modifier.size(AppSpacing.minTouchTarget)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = "Editar nota personal"
                                 )
-                            },
-                            shapes = IconButtonDefaults.shapes(
-                                shape = IconButtonDefaults.smallRoundShape,
-                                pressedShape = IconButtonDefaults.smallPressedShape
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Compartir guardado"
-                            )
+                            }
+                            IconButton(
+                                onClick = {
+                                    sharePlainText(
+                                        context = context,
+                                        text = buildBookmarkShareText(item),
+                                        chooserTitle = "Compartir guardado"
+                                    )
+                                },
+                                modifier = Modifier.size(AppSpacing.minTouchTarget)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = "Compartir guardado"
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    viewModel.onIntent(BookmarksIntent.DeleteBookmark(item.id))
+                                    onNavigateBack()
+                                },
+                                modifier = Modifier.size(AppSpacing.minTouchTarget)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Eliminar guardado"
+                                )
+                            }
                         }
-                        Spacer(Modifier.width(4.dp))
-                        FilledTonalIconButton(
-                            onClick = {
-                                viewModel.onIntent(BookmarksIntent.DeleteBookmark(item.id))
-                                onNavigateBack()
-                            },
-                            shapes = IconButtonDefaults.shapes(
-                                shape = IconButtonDefaults.smallRoundShape,
-                                pressedShape = IconButtonDefaults.smallPressedShape
-                            ),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Eliminar guardado"
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
                 )
-            )
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
+            }
         }
     ) { innerPadding ->
         if (item == null) {
@@ -580,242 +672,245 @@ fun BookmarkDetailScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "Guardado no encontrado",
-                    style = MaterialTheme.typography.bodyLarge
+                EmptyStateView(
+                    icon = Icons.Rounded.BookmarkBorder,
+                    title = "Guardado no encontrado",
+                    description = "Este elemento pudo haber sido eliminado."
                 )
             }
         } else {
-            Column(
+            val accentColor = if (item.itemType == BookmarkType.VERSE) {
+                MaterialTheme.colorScheme.tertiary
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .navigationBarsPadding()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .imePadding(),
+                contentAlignment = Alignment.TopCenter
             ) {
-                // Header Card with Type Capsule, Date Capsule ("25dic 2025"), Full Content & Jump Action
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = AppSpacing.maxReadingWidth)
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = AppSpacing.mobileHorizontalMargin,
+                            vertical = AppSpacing.medium
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    // Saved item content card
+                    Surface(
+                        shape = AppShapes.card,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(AppSpacing.cardPadding),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     text = item.itemType.label,
-                                    style = MaterialTheme.typography.labelMediumEmphasized,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = accentColor
                                 )
-                            }
-
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ) {
+                                Text(
+                                    text = "·",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Text(
                                     text = formatShortSpanishDate(item.createdAt),
-                                    style = MaterialTheme.typography.labelMediumEmphasized,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
 
-                        Text(
-                            text = item.titlePreview,
-                            style = MaterialTheme.typography.headlineSmallEmphasized,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                            Text(
+                                text = item.titlePreview,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
 
-                        Text(
-                            text = item.contentPreview,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            Text(
+                                text = item.contentPreview,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
 
-                        // Context jump button: "Ir al capítulo completo" for Verses or "Abrir canto completo" for Songs
-                        if (item.itemType == BookmarkType.VERSE) {
-                            FilledTonalButton(
-                                onClick = {
-                                    viewModel.onIntent(BookmarksIntent.OpenVerseInBible(item.referenceId))
-                                },
-                                shapes = ButtonDefaults.shapesFor(ButtonDefaults.MinHeight),
-                                modifier = Modifier.height(40.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "Ir al capítulo completo",
-                                    style = MaterialTheme.typography.labelLargeEmphasized
-                                )
-                            }
-                        } else {
-                            FilledTonalButton(
-                                onClick = { onOpenSongDetail(item.referenceId) },
-                                shapes = ButtonDefaults.shapesFor(ButtonDefaults.MinHeight),
-                                modifier = Modifier.height(40.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LibraryMusic,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "Abrir canto completo",
-                                    style = MaterialTheme.typography.labelLargeEmphasized
-                                )
+                            if (item.itemType == BookmarkType.VERSE) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        viewModel.onIntent(BookmarksIntent.OpenVerseInBible(item.referenceId))
+                                    },
+                                    shape = AppShapes.button,
+                                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                    )
+                                    Spacer(Modifier.width(AppSpacing.small))
+                                    Text(
+                                        text = "Ir al capítulo completo",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = { onOpenSongDetail(item.referenceId) },
+                                    shape = AppShapes.button,
+                                    modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LibraryMusic,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                    )
+                                    Spacer(Modifier.width(AppSpacing.small))
+                                    Text(
+                                        text = "Abrir canto completo",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                // Personal Note Section (Read or Edit full-length personal notes)
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    // Personal Note Section
+                    Surface(
+                        shape = AppShapes.card,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(AppSpacing.cardPadding),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
                         ) {
-                            Text(
-                                text = "Nota personal",
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            if (!isEditingNote) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        draftNote = item.note.orEmpty()
-                                        isEditingNote = true
-                                    },
-                                    shapes = ButtonDefaults.shapesFor(ButtonDefaults.MinHeight),
-                                    contentPadding = PaddingValues(horizontal = 14.dp),
-                                    modifier = Modifier.height(36.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Edit,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = if (item.note.isNullOrBlank()) "Agregar nota" else "Editar nota",
-                                        style = MaterialTheme.typography.labelLargeEmphasized
-                                    )
-                                }
-                            }
-                        }
-
-                        if (isEditingNote) {
-                            OutlinedTextField(
-                                value = draftNote,
-                                onValueChange = { draftNote = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                textStyle = MaterialTheme.typography.bodyLarge,
-                                label = { Text("Tu reflexión o nota personal") },
-                                placeholder = { Text("Escribe tu nota completa sobre este guardado...") },
-                                minLines = 5,
-                                maxLines = 18,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                                )
-                            )
-
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                TextButton(
-                                    onClick = {
-                                        draftNote = item.note.orEmpty()
-                                        isEditingNote = false
-                                    },
-                                    shapes = ButtonDefaults.shapesFor(ButtonDefaults.MinHeight),
-                                    modifier = Modifier.height(40.dp)
-                                ) {
-                                    Text(
-                                        text = "Cancelar",
-                                        style = MaterialTheme.typography.labelLargeEmphasized
-                                    )
-                                }
-
-                                Button(
-                                    onClick = {
-                                        viewModel.onIntent(
-                                            BookmarksIntent.UpdateBookmarkNote(
-                                                id = item.id,
-                                                note = draftNote
-                                            )
+                                Text(
+                                    text = "Nota personal",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (!isEditingNote) {
+                                    TextButton(
+                                        onClick = {
+                                            draftNote = item.note.orEmpty()
+                                            isEditingNote = true
+                                        },
+                                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                    },
-                                    shapes = ButtonDefaults.shapesFor(ButtonDefaults.MinHeight),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(40.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = "Guardar nota",
-                                        style = MaterialTheme.typography.labelLargeEmphasized
-                                    )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = if (item.note.isNullOrBlank()) "Agregar nota" else "Editar nota",
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
                                 }
                             }
-                        } else {
-                            if (item.note.isNullOrBlank()) {
-                                Text(
-                                    text = "Aún no has escrito una nota personal para este elemento. Pulsa \"Agregar nota\" para añadir una reflexión.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+
+                            if (isEditingNote) {
+                                OutlinedTextField(
+                                    value = draftNote,
+                                    onValueChange = { draftNote = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textStyle = MaterialTheme.typography.bodyLarge,
+                                    label = { Text("Tu reflexión o nota personal") },
+                                    placeholder = { Text("Escribe tu nota completa sobre este guardado...") },
+                                    minLines = 5,
+                                    maxLines = 18,
+                                    shape = AppShapes.button,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                                    )
                                 )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.small),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            draftNote = item.note.orEmpty()
+                                            isEditingNote = false
+                                        },
+                                        shape = AppShapes.button,
+                                        modifier = Modifier.heightIn(min = AppSpacing.minTouchTarget)
+                                    ) {
+                                        Text(
+                                            text = "Cancelar",
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            viewModel.onIntent(
+                                                BookmarksIntent.UpdateBookmarkNote(
+                                                    id = item.id,
+                                                    note = draftNote
+                                                )
+                                            )
+                                        },
+                                        shape = AppShapes.button,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = AppSpacing.minTouchTarget)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(AppSpacing.secondaryIconSize)
+                                        )
+                                        Spacer(Modifier.width(AppSpacing.small))
+                                        Text(
+                                            text = "Guardar nota",
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+                                }
                             } else {
-                                Text(
-                                    text = item.note,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
+                                if (item.note.isNullOrBlank()) {
+                                    Text(
+                                        text = "Aún no has escrito una nota personal para este elemento. Pulsa \"Agregar nota\" para añadir una reflexión.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Text(
+                                        text = item.note,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
