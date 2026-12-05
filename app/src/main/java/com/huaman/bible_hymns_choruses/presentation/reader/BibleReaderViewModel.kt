@@ -404,6 +404,12 @@ class BibleReaderViewModel @Inject constructor(
                     userPreferencesRepository.updateThemeMode(intent.themeMode)
                 }
             }
+
+            is BibleReaderIntent.UpdateLiquidGlassEnabled -> {
+                viewModelScope.launch {
+                    userPreferencesRepository.updateLiquidGlassEnabled(intent.enabled)
+                }
+            }
         }
     }
 

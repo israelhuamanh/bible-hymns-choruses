@@ -13,30 +13,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,15 +32,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -92,6 +77,16 @@ import com.huaman.bible_hymns_choruses.presentation.search.GlobalSearchScreen
 import com.huaman.bible_hymns_choruses.presentation.songs.SongDetailScreen
 import com.huaman.bible_hymns_choruses.presentation.songs.SongsScreen
 import com.huaman.bible_hymns_choruses.presentation.songs.SongsViewModel
+import com.huaman.bible_hymns_choruses.ui.components.BottomTab
+import com.huaman.bible_hymns_choruses.ui.components.FloatingBottomBar
+import com.huaman.bible_hymns_choruses.ui.components.GlassNavBar
+import com.huaman.bible_hymns_choruses.ui.components.LocalAppBackdrop
+import com.huaman.bible_hymns_choruses.ui.components.LocalLiquidGlassEnabled
+import com.huaman.bible_hymns_choruses.ui.components.backdrop.backdrops.layerBackdrop
+import com.huaman.bible_hymns_choruses.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.huaman.bible_hymns_choruses.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
+import com.huaman.bible_hymns_choruses.ui.components.isGlassSupported
+import com.huaman.bible_hymns_choruses.ui.icons.AppIcons
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -139,6 +134,15 @@ class MainAppViewModel @Inject constructor(
             initialValue = null
         )
 
+    val liquidGlassEnabled: StateFlow<Boolean> = userPreferencesRepository.userPreferencesFlow
+        .map { it.liquidGlassEnabled }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
+        )
+
     fun setActiveTab(tab: ActiveAppTab) {
         viewModelScope.launch {
             userPreferencesRepository.updateLastActiveTab(tab)
@@ -152,37 +156,12 @@ class MainAppViewModel @Inject constructor(
     }
 }
 
-private enum class MainDestination(
-    val tab: ActiveAppTab,
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
-) {
-    HOME(
-        tab = ActiveAppTab.HOME,
-        label = "Inicio",
-        selectedIcon = Icons.Rounded.Home,
-        unselectedIcon = Icons.Outlined.Home
-    ),
-    BIBLE(
-        tab = ActiveAppTab.BIBLE,
-        label = "Biblia",
-        selectedIcon = Icons.AutoMirrored.Rounded.MenuBook,
-        unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook
-    ),
-    SONGS(
-        tab = ActiveAppTab.SONGS,
-        label = "Cantos",
-        selectedIcon = Icons.Rounded.LibraryMusic,
-        unselectedIcon = Icons.Outlined.LibraryMusic
-    ),
-    BOOKMARKS(
-        tab = ActiveAppTab.BOOKMARKS,
-        label = "Guardados",
-        selectedIcon = Icons.Rounded.Bookmark,
-        unselectedIcon = Icons.Outlined.BookmarkBorder
-    )
-}
+private val MainTabs = listOf(
+    ActiveAppTab.HOME,
+    ActiveAppTab.BIBLE,
+    ActiveAppTab.SONGS,
+    ActiveAppTab.BOOKMARKS
+)
 
 @Composable
 fun MainScaffold(
@@ -194,6 +173,8 @@ fun MainScaffold(
     val coroutineScope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
     val showOnboarding by appViewModel.showOnboarding.collectAsStateWithLifecycle()
+    val liquidGlassEnabled by appViewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
+    val useGlass = liquidGlassEnabled && isGlassSupported()
 
     val homeViewModel: HomeViewModel = hiltViewModel()
     val bibleViewModel: BibleReaderViewModel = hiltViewModel()
@@ -282,343 +263,354 @@ fun MainScaffold(
         )
     }
 
-    val navItemColors = NavigationSuiteDefaults.itemColors(
-        navigationBarItemColors = NavigationBarItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        navigationRailItemColors = NavigationRailItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        navigationDrawerItemColors = NavigationDrawerItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val bottomTabs = remember {
+        listOf(
+            BottomTab(label = "Inicio", icon = AppIcons.Home),
+            BottomTab(label = "Biblia", icon = AppIcons.Bible),
+            BottomTab(label = "Cantos", icon = AppIcons.Songs),
+            BottomTab(label = "Guardados", icon = AppIcons.Bookmarks),
+            BottomTab(label = "Buscar", icon = AppIcons.Search),
         )
-    )
+    }
+    val selectedTabIndex = MainTabs.indexOf(activeTab).coerceAtLeast(0)
+    val glassScrollConnection = rememberFloatingTabBarScrollConnection()
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            NavHost(
-                navController = navController,
-                startDestination = AppRoute.BibleReaderRoute(),
-                enterTransition = { fadeIn(animationSpec = tween(140)) },
-                exitTransition = { fadeOut(animationSpec = tween(100)) },
-                popEnterTransition = { fadeIn(animationSpec = tween(140)) },
-                popExitTransition = { fadeOut(animationSpec = tween(100)) }
-            ) {
-                composable<AppRoute.BibleReaderRoute> {
-                    BackHandler(enabled = activeTab != ActiveAppTab.HOME) {
-                        activeTab = ActiveAppTab.HOME
-                    }
+    val windowBackground = MaterialTheme.colorScheme.surfaceContainerLowest
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(windowBackground) {
+        {
+            drawRect(windowBackground)
+            drawContent()
+        }
+    }
+    val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
-                    NavigationSuiteScaffold(
-                        navigationSuiteItems = {
-                            MainDestination.entries.forEach { destination ->
-                                val selected = destination.tab == activeTab
-                                item(
-                                    selected = selected,
-                                    onClick = { selectTab(destination.tab) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) {
-                                                destination.selectedIcon
-                                            } else {
-                                                destination.unselectedIcon
-                                            },
-                                            contentDescription = destination.label
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = destination.label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    colors = navItemColors
-                                )
-                            }
-                        },
-                        navigationSuiteColors = NavigationSuiteDefaults.colors(
-                            navigationBarContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            navigationBarContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            navigationRailContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            navigationRailContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            navigationDrawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            navigationDrawerContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            if (ActiveAppTab.HOME in visitedTabs) {
-                                KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.HOME) {
-                                    HomeScreen(
-                                        onContinueReading = { bookId, chapter ->
-                                            bibleViewModel.onIntent(
-                                                BibleReaderIntent.SelectLocation(
-                                                    bookId = bookId,
-                                                    chapter = chapter
-                                                )
-                                            )
-                                            activeTab = ActiveAppTab.BIBLE
-                                        },
-                                        onOpenBible = { selectTab(ActiveAppTab.BIBLE) },
-                                        onOpenSongs = { selectTab(ActiveAppTab.SONGS) },
-                                        onOpenBookmarks = { selectTab(ActiveAppTab.BOOKMARKS) },
-                                        onOpenBookmarkDetail = { bookmarkId ->
-                                            navController.navigate(
-                                                AppRoute.BookmarkDetailRoute(
-                                                    bookmarkId = bookmarkId,
-                                                    startInEditMode = false
-                                                )
-                                            ) {
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                        onOpenNotes = {
-                                            navController.navigate(AppRoute.NotesRoute) {
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                        onOpenSearch = openGlobalSearch,
-                                        listState = homeListState,
-                                        viewModel = homeViewModel
-                                    )
-                                }
-                            }
-
-                            if (ActiveAppTab.BIBLE in visitedTabs) {
-                                KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.BIBLE) {
-                                    BibleReaderScreen(
-                                        onShowSnackbar = showSnackbar,
-                                        onOpenSearch = openGlobalSearch,
-                                        onAppendToPinnedNote = if (notesUiState.isDraftPinned) {
-                                            { reference, verseText ->
-                                                notesViewModel.onIntent(
-                                                    NotesIntent.AppendBibleExcerpt(reference, verseText)
-                                                )
-                                                showSnackbar("Cita agregada a tu apunte anclado")
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        listState = bibleListState,
-                                        viewModel = bibleViewModel
-                                    )
-                                }
-                            }
-
-                            if (ActiveAppTab.SONGS in visitedTabs) {
-                                KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.SONGS) {
-                                    SongsScreen(
-                                        onNavigateToDetail = { songId ->
-                                            navController.navigate(AppRoute.SongDetailRoute(songId)) {
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                        onShowSnackbar = showSnackbar,
-                                        onOpenSearch = openGlobalSearch,
-                                        listState = songsListState,
-                                        viewModel = songsViewModel
-                                    )
-                                }
-                            }
-
-                            if (ActiveAppTab.BOOKMARKS in visitedTabs) {
-                                KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.BOOKMARKS) {
-                                    BookmarksScreen(
-                                        onOpenBookmarkDetail = { bookmarkId, startInEditMode ->
-                                            navController.navigate(
-                                                AppRoute.BookmarkDetailRoute(
-                                                    bookmarkId = bookmarkId,
-                                                    startInEditMode = startInEditMode
-                                                )
-                                            ) {
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                        onOpenSongDetail = { songId ->
-                                            navController.navigate(AppRoute.SongDetailRoute(songId)) {
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                        onOpenBiblePassage = { bookId, chapter, verse ->
-                                            bibleViewModel.onIntent(
-                                                BibleReaderIntent.SelectLocation(
-                                                    bookId = bookId,
-                                                    chapter = chapter,
-                                                    highlightVerse = verse
-                                                )
-                                            )
-                                            activeTab = ActiveAppTab.BIBLE
-                                        },
-                                        onShowSnackbar = showSnackbar,
-                                        onShowUndoSnackbar = showUndoSnackbar,
-                                        onOpenSearch = openGlobalSearch,
-                                        listState = bookmarksListState,
-                                        viewModel = bookmarksViewModel
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                composable<AppRoute.NotesRoute> {
-                    NotesScreen(
-                        onOpenNoteEditor = { noteId ->
-                            navController.navigate(AppRoute.NoteEditorRoute(noteId)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onShowSnackbar = showSnackbar,
-                        onShowUndoSnackbar = showUndoSnackbar,
-                        onNavigateBack = { navController.popBackStack() },
-                        listState = notesListState,
-                        viewModel = notesViewModel
-                    )
-                }
-
-                composable<AppRoute.BookmarkDetailRoute> { entry ->
-                    val route = entry.toRoute<AppRoute.BookmarkDetailRoute>()
-                    BookmarkDetailScreen(
-                        bookmarkId = route.bookmarkId,
-                        startInEditMode = route.startInEditMode,
-                        onNavigateBack = { navController.popBackStack() },
-                        onOpenSongDetail = { songId ->
-                            navController.navigate(AppRoute.SongDetailRoute(songId)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onOpenBiblePassage = { bookId, chapter, verse ->
-                            bibleViewModel.onIntent(
-                                BibleReaderIntent.SelectLocation(
-                                    bookId = bookId,
-                                    chapter = chapter,
-                                    highlightVerse = verse
-                                )
-                            )
-                            activeTab = ActiveAppTab.BIBLE
-                            navController.popBackStack()
-                        },
-                        onShowSnackbar = showSnackbar,
-                        onShowUndoSnackbar = showUndoSnackbar,
-                        viewModel = bookmarksViewModel
-                    )
-                }
-
-                composable<AppRoute.NoteEditorRoute> { entry ->
-                    val route = entry.toRoute<AppRoute.NoteEditorRoute>()
-                    NoteEditorScreen(
-                        noteId = route.noteId,
-                        onNavigateBack = { navController.popBackStack() },
-                        onShowSnackbar = showSnackbar,
-                        onPinDraft = {
-                            activeTab = ActiveAppTab.BIBLE
-                            navController.popBackStack<AppRoute.BibleReaderRoute>(inclusive = false)
-                            showSnackbar("Apunte anclado · Toca la píldora para seguir escribiendo")
-                        },
-                        viewModel = notesViewModel
-                    )
-                }
-
-                composable<AppRoute.SongDetailRoute> { entry ->
-                    val route = entry.toRoute<AppRoute.SongDetailRoute>()
-                    SongDetailScreen(
-                        songId = route.songId,
-                        onNavigateBack = { navController.popBackStack() },
-                        onShowSnackbar = showSnackbar
-                    )
-                }
-
-                composable<AppRoute.GlobalSearchRoute> { entry ->
-                    val route = entry.toRoute<AppRoute.GlobalSearchRoute>()
-                    GlobalSearchScreen(
-                        initialQuery = route.initialQuery,
-                        onNavigateBack = { navController.popBackStack() },
-                        onOpenBiblePassage = { bookId, chapter, verse ->
-                            bibleViewModel.onIntent(
-                                BibleReaderIntent.SelectLocation(
-                                    bookId = bookId,
-                                    chapter = chapter,
-                                    highlightVerse = verse
-                                )
-                            )
-                            activeTab = ActiveAppTab.BIBLE
-                            navController.popBackStack()
-                        },
-                        onOpenSongDetail = { songId ->
-                            navController.navigate(AppRoute.SongDetailRoute(songId)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onAppendToPinnedNote = if (notesUiState.isDraftPinned) {
-                            { reference, verseText ->
-                                notesViewModel.onIntent(
-                                    NotesIntent.AppendBibleExcerpt(reference, verseText)
-                                )
-                                showSnackbar("Versículo insertado en tu apunte anclado")
-                            }
-                        } else {
-                            null
-                        }
-                    )
-                }
-            }
-
-            // Optional floating Quick-Note pill (hidden on Notes/Editor routes and while selecting verses)
-            val isBibleSelectionActive =
-                isOnMainTabs && activeTab == ActiveAppTab.BIBLE && bibleUiState.selectedVerseIds.isNotEmpty()
-            val showFloatingPinnedPill = notesUiState.isDraftPinned &&
-                !isOnNotesOrEditorRoute &&
-                !isBibleSelectionActive &&
-                !notesUiState.isQuickNoteSheetVisible &&
-                !notesUiState.isVersePickerSheetVisible
-
-            PinnedNoteFloatingPill(
-                visible = showFloatingPinnedPill,
-                title = notesUiState.draftTitle,
-                contentPreview = notesUiState.draftContent,
-                onOpenQuickSheet = { notesViewModel.onIntent(NotesIntent.ToggleQuickNoteSheet(true)) },
-                onUnpin = {
-                    notesViewModel.onIntent(NotesIntent.UnpinDraft)
-                    showSnackbar("Apunte desanclado")
-                },
+    CompositionLocalProvider(
+        LocalLiquidGlassEnabled provides liquidGlassEnabled,
+        LocalAppBackdrop provides appBackdrop,
+    ) {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = windowBackground,
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = if (isOnMainTabs) 92.dp else 16.dp)
+                )
+            },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { innerPadding ->
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(
-                        end = 16.dp,
-                        bottom = if (isOnMainTabs) 92.dp else 16.dp
-                    )
-                    .zIndex(8f)
-            )
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (useGlass) Modifier.layerBackdrop(appBackdrop) else Modifier)
+                        .then(if (useGlass && isOnMainTabs) Modifier.nestedScroll(glassScrollConnection) else Modifier)
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = AppRoute.BibleReaderRoute(),
+                        enterTransition = { fadeIn(animationSpec = tween(140)) },
+                        exitTransition = { fadeOut(animationSpec = tween(100)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(140)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(100)) }
+                    ) {
+                        composable<AppRoute.BibleReaderRoute> {
+                            BackHandler(enabled = activeTab != ActiveAppTab.HOME) {
+                                activeTab = ActiveAppTab.HOME
+                            }
+
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                if (ActiveAppTab.HOME in visitedTabs) {
+                                    KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.HOME) {
+                                        HomeScreen(
+                                            onContinueReading = { bookId, chapter ->
+                                                bibleViewModel.onIntent(
+                                                    BibleReaderIntent.SelectLocation(
+                                                        bookId = bookId,
+                                                        chapter = chapter
+                                                    )
+                                                )
+                                                activeTab = ActiveAppTab.BIBLE
+                                            },
+                                            onOpenBible = { selectTab(ActiveAppTab.BIBLE) },
+                                            onOpenSongs = { selectTab(ActiveAppTab.SONGS) },
+                                            onOpenBookmarks = { selectTab(ActiveAppTab.BOOKMARKS) },
+                                            onOpenBookmarkDetail = { bookmarkId ->
+                                                navController.navigate(
+                                                    AppRoute.BookmarkDetailRoute(
+                                                        bookmarkId = bookmarkId,
+                                                        startInEditMode = false
+                                                    )
+                                                ) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            onOpenNotes = {
+                                                navController.navigate(AppRoute.NotesRoute) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            onOpenSearch = openGlobalSearch,
+                                            listState = homeListState,
+                                            viewModel = homeViewModel
+                                        )
+                                    }
+                                }
+
+                                if (ActiveAppTab.BIBLE in visitedTabs) {
+                                    KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.BIBLE) {
+                                        BibleReaderScreen(
+                                            onShowSnackbar = showSnackbar,
+                                            onOpenSearch = openGlobalSearch,
+                                            onAppendToPinnedNote = if (notesUiState.isDraftPinned) {
+                                                { reference, verseText ->
+                                                    notesViewModel.onIntent(
+                                                        NotesIntent.AppendBibleExcerpt(reference, verseText)
+                                                    )
+                                                    showSnackbar("Cita agregada a tu apunte anclado")
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                            listState = bibleListState,
+                                            viewModel = bibleViewModel
+                                        )
+                                    }
+                                }
+
+                                if (ActiveAppTab.SONGS in visitedTabs) {
+                                    KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.SONGS) {
+                                        SongsScreen(
+                                            onNavigateToDetail = { songId ->
+                                                navController.navigate(AppRoute.SongDetailRoute(songId)) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            onShowSnackbar = showSnackbar,
+                                            onOpenSearch = openGlobalSearch,
+                                            listState = songsListState,
+                                            viewModel = songsViewModel
+                                        )
+                                    }
+                                }
+
+                                if (ActiveAppTab.BOOKMARKS in visitedTabs) {
+                                    KeepAliveTabContainer(isActive = activeTab == ActiveAppTab.BOOKMARKS) {
+                                        BookmarksScreen(
+                                            onOpenBookmarkDetail = { bookmarkId, startInEditMode ->
+                                                navController.navigate(
+                                                    AppRoute.BookmarkDetailRoute(
+                                                        bookmarkId = bookmarkId,
+                                                        startInEditMode = startInEditMode
+                                                    )
+                                                ) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            onOpenSongDetail = { songId ->
+                                                navController.navigate(AppRoute.SongDetailRoute(songId)) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            onOpenBiblePassage = { bookId, chapter, verse ->
+                                                bibleViewModel.onIntent(
+                                                    BibleReaderIntent.SelectLocation(
+                                                        bookId = bookId,
+                                                        chapter = chapter,
+                                                        highlightVerse = verse
+                                                    )
+                                                )
+                                                activeTab = ActiveAppTab.BIBLE
+                                            },
+                                            onShowSnackbar = showSnackbar,
+                                            onShowUndoSnackbar = showUndoSnackbar,
+                                            onOpenSearch = openGlobalSearch,
+                                            listState = bookmarksListState,
+                                            viewModel = bookmarksViewModel
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        composable<AppRoute.NotesRoute> {
+                            NotesScreen(
+                                onOpenNoteEditor = { noteId ->
+                                    navController.navigate(AppRoute.NoteEditorRoute(noteId)) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onShowSnackbar = showSnackbar,
+                                onShowUndoSnackbar = showUndoSnackbar,
+                                onNavigateBack = { navController.popBackStack() },
+                                listState = notesListState,
+                                viewModel = notesViewModel
+                            )
+                        }
+
+                        composable<AppRoute.BookmarkDetailRoute> { entry ->
+                            val route = entry.toRoute<AppRoute.BookmarkDetailRoute>()
+                            BookmarkDetailScreen(
+                                bookmarkId = route.bookmarkId,
+                                startInEditMode = route.startInEditMode,
+                                onNavigateBack = { navController.popBackStack() },
+                                onOpenSongDetail = { songId ->
+                                    navController.navigate(AppRoute.SongDetailRoute(songId)) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onOpenBiblePassage = { bookId, chapter, verse ->
+                                    bibleViewModel.onIntent(
+                                        BibleReaderIntent.SelectLocation(
+                                            bookId = bookId,
+                                            chapter = chapter,
+                                            highlightVerse = verse
+                                        )
+                                    )
+                                    activeTab = ActiveAppTab.BIBLE
+                                    navController.popBackStack()
+                                },
+                                onShowSnackbar = showSnackbar,
+                                onShowUndoSnackbar = showUndoSnackbar,
+                                viewModel = bookmarksViewModel
+                            )
+                        }
+
+                        composable<AppRoute.NoteEditorRoute> { entry ->
+                            val route = entry.toRoute<AppRoute.NoteEditorRoute>()
+                            NoteEditorScreen(
+                                noteId = route.noteId,
+                                onNavigateBack = { navController.popBackStack() },
+                                onShowSnackbar = showSnackbar,
+                                onPinDraft = {
+                                    activeTab = ActiveAppTab.BIBLE
+                                    navController.popBackStack<AppRoute.BibleReaderRoute>(inclusive = false)
+                                    showSnackbar("Apunte anclado · Toca la píldora para seguir escribiendo")
+                                },
+                                viewModel = notesViewModel
+                            )
+                        }
+
+                        composable<AppRoute.SongDetailRoute> { entry ->
+                            val route = entry.toRoute<AppRoute.SongDetailRoute>()
+                            SongDetailScreen(
+                                songId = route.songId,
+                                onNavigateBack = { navController.popBackStack() },
+                                onShowSnackbar = showSnackbar
+                            )
+                        }
+
+                        composable<AppRoute.GlobalSearchRoute> { entry ->
+                            val route = entry.toRoute<AppRoute.GlobalSearchRoute>()
+                            GlobalSearchScreen(
+                                initialQuery = route.initialQuery,
+                                onNavigateBack = { navController.popBackStack() },
+                                onOpenBiblePassage = { bookId, chapter, verse ->
+                                    bibleViewModel.onIntent(
+                                        BibleReaderIntent.SelectLocation(
+                                            bookId = bookId,
+                                            chapter = chapter,
+                                            highlightVerse = verse
+                                        )
+                                    )
+                                    activeTab = ActiveAppTab.BIBLE
+                                    navController.popBackStack()
+                                },
+                                onOpenSongDetail = { songId ->
+                                    navController.navigate(AppRoute.SongDetailRoute(songId)) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onAppendToPinnedNote = if (notesUiState.isDraftPinned) {
+                                    { reference, verseText ->
+                                        notesViewModel.onIntent(
+                                            NotesIntent.AppendBibleExcerpt(reference, verseText)
+                                        )
+                                        showSnackbar("Versículo insertado en tu apunte anclado")
+                                    }
+                                } else {
+                                    null
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (isOnMainTabs) {
+                    val onSelectIndex: (Int) -> Unit = { index ->
+                        if (index == bottomTabs.lastIndex) {
+                            openGlobalSearch()
+                        } else {
+                            selectTab(MainTabs[index])
+                        }
+                    }
+                    val onActiveTabTap: () -> Unit = {
+                        coroutineScope.launch {
+                            when (activeTab) {
+                                ActiveAppTab.HOME -> homeListState.animateScrollToItem(0)
+                                ActiveAppTab.BIBLE -> bibleListState.animateScrollToItem(0)
+                                ActiveAppTab.SONGS -> songsListState.animateScrollToItem(0)
+                                ActiveAppTab.BOOKMARKS -> bookmarksListState.animateScrollToItem(0)
+                            }
+                        }
+                    }
+
+                    if (useGlass) {
+                        GlassNavBar(
+                            tabs = bottomTabs,
+                            selectedIndex = selectedTabIndex,
+                            onTabSelected = onSelectIndex,
+                            scrollConnection = glassScrollConnection,
+                            onActiveTabTap = onActiveTabTap,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .zIndex(6f)
+                        )
+                    } else {
+                        FloatingBottomBar(
+                            tabs = bottomTabs,
+                            selectedIndex = selectedTabIndex,
+                            onTabSelected = onSelectIndex,
+                            onActiveTabTap = onActiveTabTap,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .zIndex(6f)
+                        )
+                    }
+                }
+
+                // Optional floating Quick-Note pill (hidden on Notes/Editor routes and while selecting verses)
+                val isBibleSelectionActive =
+                    isOnMainTabs && activeTab == ActiveAppTab.BIBLE && bibleUiState.selectedVerseIds.isNotEmpty()
+                val showFloatingPinnedPill = notesUiState.isDraftPinned &&
+                    !isOnNotesOrEditorRoute &&
+                    !isBibleSelectionActive &&
+                    !notesUiState.isQuickNoteSheetVisible &&
+                    !notesUiState.isVersePickerSheetVisible
+
+                PinnedNoteFloatingPill(
+                    visible = showFloatingPinnedPill,
+                    title = notesUiState.draftTitle,
+                    contentPreview = notesUiState.draftContent,
+                    onOpenQuickSheet = { notesViewModel.onIntent(NotesIntent.ToggleQuickNoteSheet(true)) },
+                    onUnpin = {
+                        notesViewModel.onIntent(NotesIntent.UnpinDraft)
+                        showSnackbar("Apunte desanclado")
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(
+                            end = 16.dp,
+                            bottom = if (isOnMainTabs) 96.dp else 16.dp
+                        )
+                        .zIndex(8f)
+                )
+            }
         }
     }
 

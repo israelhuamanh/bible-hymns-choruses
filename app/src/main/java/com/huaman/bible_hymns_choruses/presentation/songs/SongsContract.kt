@@ -49,6 +49,7 @@ sealed interface SongDetailIntent {
     data class UpdateFontSize(val sizeSp: Float) : SongDetailIntent
     data class UpdateUseSerifFont(val useSerif: Boolean) : SongDetailIntent
     data class UpdateThemeMode(val themeMode: com.huaman.bible_hymns_choruses.core.datastore.ThemeMode) : SongDetailIntent
+    data class UpdateLiquidGlassEnabled(val enabled: Boolean) : SongDetailIntent
     data object ResetReadingPreferences : SongDetailIntent
 }
 

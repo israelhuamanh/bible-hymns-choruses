@@ -29,9 +29,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -42,6 +44,8 @@ import com.huaman.bible_hymns_choruses.core.datastore.ThemeMode
 import com.huaman.bible_hymns_choruses.core.datastore.UserPreferences
 import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppShapes
 import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppSpacing
+import com.huaman.bible_hymns_choruses.ui.components.isGlassSupported
+import com.huaman.bible_hymns_choruses.ui.icons.AppIcons
 import com.huaman.bible_hymns_choruses.ui.theme.BiblehymnschorusesTheme
 import com.huaman.bible_hymns_choruses.ui.theme.readerBodyTextStyle
 import com.huaman.bible_hymns_choruses.ui.theme.readerHeadingTextStyle
@@ -49,8 +53,8 @@ import kotlin.math.roundToInt
 
 /**
  * Hoja compartida de personalización de lectura (usada en [BibleReaderScreen] y [SongDetailScreen]).
- * Permite ajustar tamaño (14..30sp), familia tipográfica (Sans Serif / Serif), tema (Sistema / Claro / Oscuro)
- * y restablecer las preferencias de lectura sin modificar tema global, versión ni posición actual.
+ * Permite ajustar tamaño (14..30sp), familia tipográfica (Sans Serif / Serif), tema (Sistema / Claro / Oscuro),
+ * barra inferior Liquid Glass y restablecer las preferencias de lectura.
  */
 @Composable
 fun ReadingPersonalizationSheet(
@@ -62,6 +66,8 @@ fun ReadingPersonalizationSheet(
     onUpdateThemeMode: (ThemeMode) -> Unit,
     onResetReadingPreferences: () -> Unit,
     onDismiss: () -> Unit,
+    liquidGlassEnabled: Boolean = false,
+    onUpdateLiquidGlassEnabled: ((Boolean) -> Unit)? = null,
     previewHeading: String = "Salmos 119:105",
     previewText: String = "Lámpara es a mis pies tu palabra, y lumbrera a mi camino."
 ) {
@@ -74,9 +80,11 @@ fun ReadingPersonalizationSheet(
             fontSizeSp = fontSizeSp,
             useSerifFont = useSerifFont,
             themeMode = themeMode,
+            liquidGlassEnabled = liquidGlassEnabled,
             onUpdateFontSize = onUpdateFontSize,
             onUpdateUseSerifFont = onUpdateUseSerifFont,
             onUpdateThemeMode = onUpdateThemeMode,
+            onUpdateLiquidGlassEnabled = onUpdateLiquidGlassEnabled,
             onResetReadingPreferences = onResetReadingPreferences,
             previewHeading = previewHeading,
             previewText = previewText
@@ -89,9 +97,11 @@ private fun ReadingPersonalizationContent(
     fontSizeSp: Float,
     useSerifFont: Boolean,
     themeMode: ThemeMode,
+    liquidGlassEnabled: Boolean = false,
     onUpdateFontSize: (Float) -> Unit,
     onUpdateUseSerifFont: (Boolean) -> Unit,
     onUpdateThemeMode: (ThemeMode) -> Unit,
+    onUpdateLiquidGlassEnabled: ((Boolean) -> Unit)? = null,
     onResetReadingPreferences: () -> Unit,
     previewHeading: String,
     previewText: String
@@ -255,6 +265,60 @@ private fun ReadingPersonalizationContent(
                 selectedValue = themeMode,
                 onSelect = onUpdateThemeMode
             )
+        }
+
+        // Barra inferior Liquid Glass (opcional, desactivado por defecto)
+        if (onUpdateLiquidGlassEnabled != null) {
+            val glassSupported = remember { isGlassSupported() }
+            Surface(
+                shape = AppShapes.card,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = AppSpacing.cardPadding, vertical = AppSpacing.medium),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.LiquidGlass,
+                        contentDescription = null,
+                        tint = if (glassSupported) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        },
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Barra Liquid Glass",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (glassSupported) {
+                                "Efecto cristal estilo iOS en la barra inferior. Desactívalo si notas poca fluidez."
+                            } else {
+                                "Requiere Android 12 o superior."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = liquidGlassEnabled && glassSupported,
+                        onCheckedChange = onUpdateLiquidGlassEnabled,
+                        enabled = glassSupported
+                    )
+                }
+            }
         }
     }
 }

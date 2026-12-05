@@ -65,7 +65,8 @@ data class UserPreferences(
     val useSerifReadingFont: Boolean = DEFAULT_USE_SERIF_FONT,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val lastActiveTab: ActiveAppTab = ActiveAppTab.HOME,
-    val hasCompletedOnboarding: Boolean = false
+    val hasCompletedOnboarding: Boolean = false,
+    val liquidGlassEnabled: Boolean = false
 ) {
     companion object {
         const val DEFAULT_BIBLE_VERSION_ID = "RVR1960"
@@ -91,6 +92,7 @@ class UserPreferencesRepository @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LAST_ACTIVE_TAB = stringPreferencesKey("last_active_tab")
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
+        val LIQUID_GLASS_ENABLED = booleanPreferencesKey("liquid_glass_enabled")
     }
 
     val userPreferencesFlow: Flow<UserPreferences> = dataStore.data
@@ -118,7 +120,8 @@ class UserPreferencesRepository @Inject constructor(
                 useSerifReadingFont = prefs[Keys.USE_SERIF_READING_FONT] ?: UserPreferences.DEFAULT_USE_SERIF_FONT,
                 themeMode = runCatching { ThemeMode.valueOf(themeName) }.getOrDefault(ThemeMode.SYSTEM),
                 lastActiveTab = ActiveAppTab.fromStoredName(tabName),
-                hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false
+                hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
+                liquidGlassEnabled = prefs[Keys.LIQUID_GLASS_ENABLED] ?: false
             )
         }
 
@@ -177,6 +180,12 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun updateLastActiveTab(tab: ActiveAppTab) {
         dataStore.edit { prefs ->
             prefs[Keys.LAST_ACTIVE_TAB] = tab.name
+        }
+    }
+
+    suspend fun updateLiquidGlassEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.LIQUID_GLASS_ENABLED] = enabled
         }
     }
 }

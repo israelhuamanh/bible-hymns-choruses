@@ -131,6 +131,12 @@ class SongDetailViewModel @Inject constructor(
                 }
             }
 
+            is SongDetailIntent.UpdateLiquidGlassEnabled -> {
+                viewModelScope.launch {
+                    userPreferencesRepository.updateLiquidGlassEnabled(intent.enabled)
+                }
+            }
+
             is SongDetailIntent.ResetReadingPreferences -> {
                 viewModelScope.launch {
                     userPreferencesRepository.resetReadingPreferences()

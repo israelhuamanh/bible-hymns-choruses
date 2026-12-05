@@ -411,9 +411,11 @@ fun BibleReaderScreen(
             fontSizeSp = uiState.preferences.fontSizeSp,
             useSerifFont = uiState.preferences.useSerifReadingFont,
             themeMode = uiState.preferences.themeMode,
+            liquidGlassEnabled = uiState.preferences.liquidGlassEnabled,
             onUpdateFontSize = { viewModel.onIntent(BibleReaderIntent.UpdateFontSize(it)) },
             onUpdateUseSerifFont = { viewModel.onIntent(BibleReaderIntent.UpdateUseSerifFont(it)) },
             onUpdateThemeMode = { viewModel.onIntent(BibleReaderIntent.UpdateThemeMode(it)) },
+            onUpdateLiquidGlassEnabled = { viewModel.onIntent(BibleReaderIntent.UpdateLiquidGlassEnabled(it)) },
             onResetReadingPreferences = { viewModel.onIntent(BibleReaderIntent.ResetReadingPreferences) },
             onDismiss = { viewModel.onIntent(BibleReaderIntent.ToggleTypographySheet(false)) }
         )

@@ -58,6 +58,7 @@ sealed interface BibleReaderIntent {
     data class UpdateUseSerifFont(val useSerif: Boolean) : BibleReaderIntent
     data object ResetReadingPreferences : BibleReaderIntent
     data class UpdateThemeMode(val themeMode: ThemeMode) : BibleReaderIntent
+    data class UpdateLiquidGlassEnabled(val enabled: Boolean) : BibleReaderIntent
 }
 
 sealed interface BibleReaderEffect {
