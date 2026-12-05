@@ -13,8 +13,21 @@
     <img src="https://img.shields.io/badge/Hilt-DI-2C4B7B?style=flat-square" alt="Hilt" />
     <img src="https://img.shields.io/badge/Offline-100%25-2E7D32?style=flat-square" alt="100% Offline" />
     <img src="https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Min SDK 24" />
+    <a href="https://github.com/israelhuamanh/bible-hymns-choruses/actions/workflows/android-ci.yml"><img src="https://github.com/israelhuamanh/bible-hymns-choruses/actions/workflows/android-ci.yml/badge.svg" alt="Android CI" /></a>
+    <a href="https://github.com/israelhuamanh/bible-hymns-choruses/releases/latest"><img src="https://img.shields.io/github/v/release/israelhuamanh/bible-hymns-choruses?style=flat-square&label=APK%20Release&color=1565C0" alt="Latest Release" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square" alt="License MIT" /></a>
   </p>
 </div>
+
+---
+
+## Descarga (APK)
+
+Puedes descargar el APK compilado directamente desde la sección de [**Releases de GitHub**](https://github.com/israelhuamanh/bible-hymns-choruses/releases/latest):
+
+1. Descarga el archivo `biblia-himnos-coros-v1.0.apk` desde el último release.
+2. En tu dispositivo Android (`Android 7.0` o superior), abre el archivo descargado y permite la instalación desde orígenes desconocidos si el sistema lo solicita.
+3. ¡Listo! Toda la Biblia (RVR1960, RVC, TLA) y los 462 himnos y coros funcionan **100 % sin conexión**.
 
 ---
 
@@ -130,3 +143,9 @@ app/src/main/java/com/huaman/bible_hymns_choruses/
 - **Política de Privacidad y Declaración de Permisos:** [POLITICA_DE_PRIVACIDAD.md](POLITICA_DE_PRIVACIDAD.md)
 - **Documentación técnica de Splash, Onboarding y Logo:** [IMPLEMENTACION_ONBOARDING_SPLASH_LOGO.md](IMPLEMENTACION_ONBOARDING_SPLASH_LOGO.md)
 - **Script de generación de la base de datos offline:** [build_bible_db.py](build_bible_db.py)
+
+---
+
+## Licencia
+
+Este proyecto se distribuye bajo la licencia **MIT**. Consulta el archivo [LICENSE](LICENSE) para más detalles.
