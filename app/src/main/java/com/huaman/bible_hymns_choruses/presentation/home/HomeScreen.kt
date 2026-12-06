@@ -138,6 +138,14 @@ private fun HomeScreenContent(
                 )
             }
 
+            // B2. Herramienta destacada: Cuaderno de Apuntes multimedia
+            item(key = "notes_spotlight") {
+                NotesSpotlightCard(
+                    notesCount = uiState.notesCount,
+                    onClick = onOpenNotes
+                )
+            }
+
             // C. Accesos principales: Biblia y Cantos
             item(key = "primary_access") {
                 Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)) {
@@ -229,76 +237,74 @@ private fun HomeScreenContent(
                 }
             }
 
-            // E. Acceso secundario: Apuntes personales
-            item(key = "secondary_notes") {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)) {
-                    Text(
-                        text = "Estudio personal",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { heading() }
+        }
+    }
+}
+
+@Composable
+private fun NotesSpotlightCard(
+    notesCount: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = AppShapes.card,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppSpacing.cardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium)
+        ) {
+            Surface(
+                shape = AppShapes.button,
+                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.12f),
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(46.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.EditNote,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp)
                     )
-                    Surface(
-                        onClick = onOpenNotes,
-                        shape = AppShapes.card,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(AppSpacing.cardPadding),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.mediumSmall)
-                        ) {
-                            Surface(
-                                shape = AppShapes.button,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.EditNote,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = "Apuntes",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = when (uiState.notesCount) {
-                                        0 -> "Texto, grabaciones de voz e imágenes"
-                                        1 -> "1 apunte guardado sin conexión"
-                                        else -> "${uiState.notesCount} apuntes guardados sin conexión"
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
                 }
             }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = "Cuaderno de Apuntes",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = when (notesCount) {
+                        0 -> "Texto, notas de voz, fotos y citas bíblicas"
+                        1 -> "1 apunte · Texto, voz, fotos y citas"
+                        else -> "$notesCount apuntes · Texto, voz, fotos y citas"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Abrir apuntes",
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }

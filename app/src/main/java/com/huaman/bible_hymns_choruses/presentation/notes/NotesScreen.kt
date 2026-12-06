@@ -438,12 +438,18 @@ fun NotesScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 96.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(
+                            start = AppSpacing.mobileHorizontalMargin,
+                            end = AppSpacing.mobileHorizontalMargin,
+                            top = AppSpacing.small,
+                            bottom = 96.dp
+                        )
                     ) {
                         itemsIndexed(
                             items = uiState.filteredNotes,
                             key = { _, note -> note.id }
-                        ) { index, note ->
+                        ) { _, note ->
                             NoteEditorialRow(
                                 note = note,
                                 playingAudioPath = uiState.playingAudioPath,
@@ -454,13 +460,6 @@ fun NotesScreen(
                                 onPreviewImage = { path -> viewModel.onIntent(NotesIntent.OpenImagePreview(path)) },
                                 onDelete = { viewModel.onIntent(NotesIntent.DeleteNote(note.id)) }
                             )
-                            if (index < uiState.filteredNotes.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = AppSpacing.mobileHorizontalMargin),
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                                )
-                            }
                         }
                     }
                 }
@@ -996,18 +995,24 @@ private fun NoteEditorialRow(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(
-                start = AppSpacing.mobileHorizontalMargin,
-                end = AppSpacing.small,
-                top = AppSpacing.mediumSmall,
-                bottom = AppSpacing.mediumSmall
-            ),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.small)
+    Surface(
+        onClick = onClick,
+        shape = AppShapes.card,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = AppSpacing.medium,
+                    end = AppSpacing.xSmall,
+                    top = AppSpacing.mediumSmall,
+                    bottom = AppSpacing.mediumSmall
+                ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
@@ -1178,6 +1183,7 @@ private fun NoteEditorialRow(
                 }
             }
         }
+    }
     }
 }
 
