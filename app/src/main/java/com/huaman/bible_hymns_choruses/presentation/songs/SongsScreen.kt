@@ -47,6 +47,7 @@ import com.huaman.bible_hymns_choruses.core.designsystem.components.SegmentedOpt
 import com.huaman.bible_hymns_choruses.core.designsystem.components.UnifiedSearchBar
 import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppShapes
 import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppSpacing
+import com.huaman.bible_hymns_choruses.ui.components.floatingNavBarBottomClearance
 import com.huaman.bible_hymns_choruses.domain.model.SongSummary
 import com.huaman.bible_hymns_choruses.domain.model.SongType
 
@@ -222,7 +223,7 @@ fun SongsScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = AppSpacing.xxLarge)
+                    contentPadding = PaddingValues(bottom = floatingNavBarBottomClearance())
                 ) {
                     itemsIndexed(
                         items = uiState.displayedSongs,

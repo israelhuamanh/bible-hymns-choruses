@@ -77,6 +77,7 @@ import com.huaman.bible_hymns_choruses.presentation.search.GlobalSearchScreen
 import com.huaman.bible_hymns_choruses.presentation.songs.SongDetailScreen
 import com.huaman.bible_hymns_choruses.presentation.songs.SongsScreen
 import com.huaman.bible_hymns_choruses.presentation.songs.SongsViewModel
+import com.huaman.bible_hymns_choruses.ui.components.BottomFadeScrim
 import com.huaman.bible_hymns_choruses.ui.components.BottomTab
 import com.huaman.bible_hymns_choruses.ui.components.FloatingBottomBar
 import com.huaman.bible_hymns_choruses.ui.components.GlassNavBar
@@ -558,6 +559,13 @@ fun MainScaffold(
                             }
                         }
                     }
+
+                    BottomFadeScrim(
+                        pageColor = windowBackground,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .zIndex(5f)
+                    )
 
                     if (useGlass) {
                         GlassNavBar(

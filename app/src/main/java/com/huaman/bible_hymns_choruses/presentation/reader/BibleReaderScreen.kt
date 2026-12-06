@@ -112,6 +112,7 @@ import com.huaman.bible_hymns_choruses.core.designsystem.components.SegmentedOpt
 import com.huaman.bible_hymns_choruses.core.designsystem.components.UnifiedSearchBar
 import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppShapes
 import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppSpacing
+import com.huaman.bible_hymns_choruses.ui.components.floatingNavBarBottomClearance
 import com.huaman.bible_hymns_choruses.core.util.sharePlainText
 import com.huaman.bible_hymns_choruses.domain.model.BibleBook
 import com.huaman.bible_hymns_choruses.domain.model.BibleVerse
@@ -206,7 +207,7 @@ fun BibleReaderScreen(
                         start = AppSpacing.large,
                         end = AppSpacing.large,
                         top = AppSpacing.large,
-                        bottom = if (uiState.selectedVerseIds.isNotEmpty()) 112.dp else AppSpacing.xxLarge
+                        bottom = floatingNavBarBottomClearance() + if (uiState.selectedVerseIds.isNotEmpty()) 76.dp else 0.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.xSmall)
                 ) {
@@ -315,8 +316,11 @@ fun BibleReaderScreen(
                 slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = AppSpacing.medium, vertical = AppSpacing.medium)
+                .padding(
+                    start = AppSpacing.medium,
+                    end = AppSpacing.medium,
+                    bottom = floatingNavBarBottomClearance()
+                )
         ) {
             VerseSelectionActionBar(
                 selectedCount = uiState.selectedVerseIds.size,

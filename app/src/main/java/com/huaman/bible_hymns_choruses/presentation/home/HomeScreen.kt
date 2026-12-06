@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.huaman.bible_hymns_choruses.core.designsystem.components.SectionTopBar
 import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppShapes
 import com.huaman.bible_hymns_choruses.core.designsystem.tokens.AppSpacing
+import com.huaman.bible_hymns_choruses.ui.components.floatingNavBarBottomClearance
 import com.huaman.bible_hymns_choruses.core.util.formatShortSpanishDate
 import com.huaman.bible_hymns_choruses.domain.model.BookmarkItem
 import com.huaman.bible_hymns_choruses.domain.model.BookmarkType
@@ -110,7 +111,7 @@ private fun HomeScreenContent(
                 start = AppSpacing.mobileHorizontalMargin,
                 end = AppSpacing.mobileHorizontalMargin,
                 top = AppSpacing.mediumSmall,
-                bottom = AppSpacing.xxLarge
+                bottom = floatingNavBarBottomClearance()
             ),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.xLarge)
         ) {
